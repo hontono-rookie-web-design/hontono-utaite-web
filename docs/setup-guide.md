@@ -28,7 +28,7 @@ https://github.com/anyenv/anyenv
 > [!NOTE]
 > PythonおよびNode.jsの正しいバージョンは、対象開催期の `backend/README.md`、`frontend/README.md` を確認してください。
 >
-> 以下では、Python `3.12`、Node.js `24.11.1` を使用する場合を例として説明します。
+> 以下では、Python `3.12.16`、Node.js `24.22.3` を使用する場合を例として説明します。
 
 ### Windowsの場合はWSLをインストールする
 
@@ -44,15 +44,10 @@ https://qiita.com/SAITO_Keita/items/148f794a5b358e5cb87b
 
 #### macOS
 
-Homebrewを使用してanyenvをインストールします。
+Homebrewを使用してanyenvをインストールし、Shellで使用できるように設定します。
 
 ```bash
 brew install anyenv
-```
-
-続いて、anyenvをShellで使用できるように設定します。
-
-```bash
 anyenv init
 ```
 
@@ -66,17 +61,7 @@ WSLでは、Gitを使用してanyenvをインストールします。
 
 ```bash
 git clone https://github.com/anyenv/anyenv ~/.anyenv
-```
-
-anyenvへPathを通します。
-
-```bash
 echo 'export PATH="$HOME/.anyenv/bin:$PATH"' >> ~/.bashrc
-```
-
-anyenvの初期設定を行います。
-
-```bash
 ~/.anyenv/bin/anyenv init
 ```
 
@@ -96,21 +81,11 @@ anyenv install --init
 
 ### pyenvとnodenvをインストールする
 
-anyenvを使用して、Pythonのバージョン管理に使用する `pyenv` をインストールします。
+anyenvを使用して、PythonとNode.jsのバージョン管理に使用する `pyenv`、`nodenv` をインストールし、Shellを再読み込みします。
 
 ```bash
 anyenv install pyenv
-```
-
-続いて、Node.jsのバージョン管理に使用する `nodenv` をインストールします。
-
-```bash
 anyenv install nodenv
-```
-
-インストール後、Shellを再読み込みします。
-
-```bash
 exec $SHELL -l
 ```
 
@@ -129,13 +104,6 @@ Python `3.12` を使用する場合は以下を実行します。
 
 ```bash
 pyenv install 3.12
-```
-
-`3.12` のように指定した場合は、pyenvが認識しているPython 3.12系の最新バージョンがインストールされます。
-
-インストールしたPythonを使用するように設定します。
-
-```bash
 pyenv global 3.12
 ```
 
@@ -165,16 +133,11 @@ python -m pip --version
 
 使用するNode.jsの正しいバージョンは、対象開催期の `frontend/README.md` を確認してください。
 
-Node.js `24.11.1` を使用する場合は以下を実行します。
+Node.js `24.22.3` を使用する場合は以下を実行します。
 
 ```bash
-nodenv install 24.11.1
-```
-
-インストールしたNode.jsを使用するように設定します。
-
-```bash
-nodenv global 24.11.1
+nodenv install 24.22.3
+nodenv global 24.22.3
 ```
 
 Node.jsのバージョンを確認します。
@@ -186,7 +149,7 @@ node --version
 以下のように表示されれば問題ありません。
 
 ```text
-v24.11.1
+v24.22.3
 ```
 
 ### npmを確認する
