@@ -19,10 +19,13 @@ export enum EVENT_PHASES {
 export type EventPhase = `${EVENT_PHASES}`;
 
 export function getCurrentPhase(): EventPhase {
-  const env = process.env.EVENT_PHASE as EventPhase | undefined;
+  const env = process.env.EVENT_PHASE;
 
-  if (env && Object.values(EVENT_PHASES).includes(env as EVENT_PHASES)) {
-    return env;
+  if (
+    env &&
+    Object.values(EVENT_PHASES).some((phase) => phase === env)
+  ) {
+    return env as EventPhase;
   }
 
   return EVENT_PHASES.BEFORE;
