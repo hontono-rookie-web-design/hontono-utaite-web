@@ -154,15 +154,17 @@ export default function Hero() {
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center px-4 max-w-4xl mx-auto mt-[-10vh]">
-        <Image
-          src="/images/2026winter_logo.png"
-          alt={CONFIG.event.name}
-          width={2000}
-          height={1300}
-          priority
-          sizes="(max-width: 768px) 357px, (max-width: 1024px) 535px, 663px"
-          className="w-[357px] md:w-[535px] lg:w-[663px] h-auto mt-20 mb-6 drop-shadow-sm"
-        />
+        <h1 className="mt-20 mb-6">
+          <Image
+            src={CONFIG.images.logo.src}
+            alt={CONFIG.event.name}
+            width={CONFIG.images.logo.width}
+            height={CONFIG.images.logo.height}
+            preload
+            sizes="(max-width: 768px) 357px, (max-width: 1024px) 535px, 663px"
+            className="w-[357px] md:w-[535px] lg:w-[663px] h-auto drop-shadow-sm"
+          />
+        </h1>
 
         <p className="text-xl md:text-2xl text-slate-600 mb-10 font-medium">
           本当のルーキー祭りの曲を歌う投稿祭「本当のルーキー歌い手祭り2026冬」の特設サイト
