@@ -16,6 +16,8 @@ token.json
 # Others
 *.csv
 **/images/**
+# フロントエンドの公開画像（ロゴ・OGP など）は管理対象にする
+!2026winter/frontend/public/images/**
 
 # AI
 opencode.json

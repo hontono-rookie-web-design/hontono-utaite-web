@@ -17,9 +17,14 @@ jobs:
     # Secrets and write permissions are never exposed to fork PRs.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 各ステップは最大 12 分 × 3 段。準備と後処理の分を足して余裕を持たせる
+    timeout-minutes: 45
     steps:
-      - name: Review PR with OpenCodeReview
+      - name: Review PR with OpenCodeReview (Gemini 3.6 Flash)
+        id: ocr_gemini_3_6_flash
+        # 遅いモデルで時間を使い切らないよう、12 分で失敗扱いにして次のモデルに進む
+        timeout-minutes: 12
+        continue-on-error: true
         uses: alibaba/open-code-review@7e5ce06c88de5ce81df5dc4f24e2e485b517fae8 # v1.13.10
         with:
           llm_url: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
@@ -33,3 +38,60 @@ jobs:
           checkpoint_range: 'true'
           effort: medium
           max_tokens_budget: '500000'
+          # Gemini API のレート制限（429）を避けるため、LLM への同時リクエストを 1 本に絞る（既定値は 8）
+          review_concurrency: '1'
+          # 進み具合をリアルタイムでログに出す
+          stream_progress: 'true'
+          # アーティファクト名がジョブ内で固定のため、最後のステップ以外はアップロードしない
+          upload_artifacts: 'false'
+
+      - name: Review PR with OpenCodeReview (Gemini 3.5 Flash Lite)
+        id: ocr_gemini_3_5_flash_lite
+        # 前のモデルが失敗したときだけ動く
+        if: steps.ocr_gemini_3_6_flash.outcome == 'failure'
+        # 遅いモデルで時間を使い切らないよう、12 分で失敗扱いにして次のモデルに進む
+        timeout-minutes: 12
+        continue-on-error: true
+        uses: alibaba/open-code-review@7e5ce06c88de5ce81df5dc4f24e2e485b517fae8 # v1.13.10
+        with:
+          llm_url: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+          llm_auth_token: ${{ secrets.GEMINI_API_KEY }}
+          llm_model: gemini-3.5-flash-lite
+          llm_use_anthropic: 'false'
+          llm_extra_body: '{}'
+          language: Japanese
+          sticky_summary: 'true'
+          incremental: 'true'
+          checkpoint_range: 'true'
+          effort: medium
+          max_tokens_budget: '500000'
+          # Gemini API のレート制限（429）を避けるため、LLM への同時リクエストを 1 本に絞る（既定値は 8）
+          review_concurrency: '1'
+          # 進み具合をリアルタイムでログに出す
+          stream_progress: 'true'
+          # アーティファクト名がジョブ内で固定のため、最後のステップ以外はアップロードしない
+          upload_artifacts: 'false'
+
+      - name: Review PR with OpenCodeReview (Gemini 3.1 Flash Lite)
+        id: ocr_gemini_3_1_flash_lite
+        # 前のモデルが失敗したときだけ動く
+        if: steps.ocr_gemini_3_5_flash_lite.outcome == 'failure'
+        # 遅いモデルで時間を使い切らないよう、12 分で失敗扱いにして次のモデルに進む
+        timeout-minutes: 12
+        uses: alibaba/open-code-review@7e5ce06c88de5ce81df5dc4f24e2e485b517fae8 # v1.13.10
+        with:
+          llm_url: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+          llm_auth_token: ${{ secrets.GEMINI_API_KEY }}
+          llm_model: gemini-3.1-flash-lite
+          llm_use_anthropic: 'false'
+          llm_extra_body: '{}'
+          language: Japanese
+          sticky_summary: 'true'
+          incremental: 'true'
+          checkpoint_range: 'true'
+          effort: medium
+          max_tokens_budget: '500000'
+          # Gemini API のレート制限（429）を避けるため、LLM への同時リクエストを 1 本に絞る（既定値は 8）
+          review_concurrency: '1'
+          # 進み具合をリアルタイムでログに出す
+          stream_progress: 'true'

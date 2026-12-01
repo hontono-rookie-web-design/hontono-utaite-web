@@ -26,7 +26,18 @@ export const CONFIG = {
   },
 
   images: {
-    defaultIllustration: "/images/2026winter_logo.png",
+    // トップのロゴ画像。現在は仮画像なので、本番画像は同名で上書きする（サイズが違う場合は width/height も変更）。
+    logo: {
+      src: "/images/2026winter_logo.png",
+      width: 2000,
+      height: 1300,
+    },
+    // OGP / Twitter カード用画像。現在は仮画像なので、本番画像は同名で上書きする（サイズが違う場合は width/height も変更）。
+    ogp: {
+      src: "/images/2026winter_ogp.png",
+      width: 1200,
+      height: 630,
+    },
   },
 
   googleAnalyticsId: process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID || "",
