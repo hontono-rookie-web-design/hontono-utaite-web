@@ -29,7 +29,6 @@ type Platform = (typeof PLATFORM_OPTIONS)[number]["value"];
 type StageChoice = "yes" | "no" | "";
 type AfterpartyChoice = "yes" | "no" | "what" | "";
 type FavoriteType = "song" | "vocaloidP";
-type FavoriteMarkStyle = "underline" | "check";
 type TextAppearance = {
   color: string;
   fontFamily: string;
@@ -52,7 +51,6 @@ type CardValues = {
   favoriteSinger: string;
   favoriteSongOrVocaloidP: string;
   favoriteTypes: FavoriteType[];
-  favoriteMarkStyle: FavoriteMarkStyle;
   stageChoice: StageChoice;
   afterpartyChoice: AfterpartyChoice;
   message: string;
@@ -129,12 +127,7 @@ function drawProfileImage(
 }
 
 
-function drawCheck(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  color: string,
-) {
+function drawCheck(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = 6;
@@ -145,27 +138,6 @@ function drawCheck(
   ctx.lineTo(x - 3, y + 9);
   ctx.lineTo(x + 14, y - 13);
   ctx.stroke();
-  ctx.restore();
-}
-
-function drawUnderline(
-  ctx: CanvasRenderingContext2D,
-  startX: number,
-  endX: number,
-  y: number,
-  color: string,
-) {
-  ctx.save();
-
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-
-  ctx.beginPath();
-  ctx.moveTo(startX, y);
-  ctx.lineTo(endX, y);
-  ctx.stroke();
-
   ctx.restore();
 }
 
@@ -226,10 +198,7 @@ function drawCenteredWrappedText(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  let size = Math.max(
-    minSize,
-    Math.round(initialSize * appearance.sizeScale),
-  );
+  let size = Math.max(minSize, Math.round(initialSize * appearance.sizeScale));
   let lines: string[] = [];
   let lineHeight = 0;
 
@@ -295,11 +264,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 
 // Center the final message inside the large bottom white rectangle.
 // 最後のメッセージを、下部にある大きな白い長方形の中央に配置する。
-function drawMessage(
-  ctx: CanvasRenderingContext2D,
-  message: string,
-  appearance: TextAppearance,
-) {
+function drawMessage(ctx: CanvasRenderingContext2D, message: string, appearance: TextAppearance) {
   drawCenteredWrappedText(ctx, message, 600, 1434, 1040, 166, 40, 22, appearance);
 }
 
@@ -319,7 +284,7 @@ async function renderCard(
     values.profileImage
       ? loadCachedImage(values.profileImage, imageCache)
       : Promise.resolve(null),
-    document.fonts.ready,
+    document.fonts?.ready ?? Promise.resolve(),
   ]);
 
   if (isCancelled()) return;
@@ -356,45 +321,23 @@ async function renderCard(
   drawCenteredWrappedText(ctx, values.favoriteSinger, 902, 826, 490, 110, 38, 18, values.textAppearance);
   drawCenteredWrappedText(ctx, values.favoriteSongOrVocaloidP, 311, 1028, 490, 110, 38, 18, values.textAppearance);
 
-  // Display either underlines or checkmarks.
-  // 下線またはチェックマークのいずれかを表示する。
-  if (values.favoriteMarkStyle === "underline") {
-    if (values.favoriteTypes.includes("song")) {
-      drawUnderline(ctx, 65, 251, 951, markColor);
-    }
-
-    if (values.favoriteTypes.includes("vocaloidP")) {
-      drawUnderline(ctx, 350, 505, 951, markColor);
-    }
-  } else {
-    if (values.favoriteTypes.includes("song")) {
-      drawCheck(ctx, 247, 947, markColor);
-    }
-
-    if (values.favoriteTypes.includes("vocaloidP")) {
-      drawCheck(ctx, 495, 947, markColor);
-    }
+  // 好きな曲・ボカロPの選択をチェックマークで表示
+  if (values.favoriteTypes.includes("song")) {
+    drawCheck(ctx, 247, 947, markColor);
   }
 
-
-  // 無名歌唱ステージ参加
-  if (values.stageChoice === "yes") {
-    drawCheck(ctx, 672, 1002, markColor);
-  }
-  if (values.stageChoice === "no") {
-    drawCheck(ctx, 672, 1039, markColor);
+  if (values.favoriteTypes.includes("vocaloidP")) {
+    drawCheck(ctx, 495, 947, markColor);
   }
 
-  // 本当のルーキー打ち上げ祭り
-  if (values.afterpartyChoice === "yes") {
-    drawCheck(ctx, 179, 1187, markColor);
-  }
-  if (values.afterpartyChoice === "no") {
-    drawCheck(ctx, 179, 1223, markColor);
-  }
-  if (values.afterpartyChoice === "what") {
-    drawCheck(ctx, 590, 1187, markColor);
-  }
+  // 無名歌唱ステージ参加（single choice）
+  if (values.stageChoice === "yes") drawCheck(ctx, 672, 1002, markColor);
+  if (values.stageChoice === "no") drawCheck(ctx, 672, 1039, markColor);
+
+  // 本当のルーキー打ち上げ祭りに参加したいですか？（single choice）
+  if (values.afterpartyChoice === "yes") drawCheck(ctx, 179, 1187, markColor);
+  if (values.afterpartyChoice === "no") drawCheck(ctx, 179, 1223, markColor);
+  if (values.afterpartyChoice === "what") drawCheck(ctx, 590, 1187, markColor);
 
   // 最後に意気込みを聞かせてください！
   drawMessage(ctx, values.message, values.textAppearance);
@@ -427,8 +370,6 @@ export default function ParticipationCardPage() {
   const [favoriteSinger, setFavoriteSinger] = useState("");
   const [favoriteSongOrVocaloidP, setFavoriteSongOrVocaloidP] = useState("");
   const [favoriteTypes, setFavoriteTypes] = useState<FavoriteType[]>([]);
-  const [favoriteMarkStyle, setFavoriteMarkStyle] =
-    useState<FavoriteMarkStyle>("underline");
   const [stageChoice, setStageChoice] = useState<StageChoice>("");
   const [afterpartyChoice, setAfterpartyChoice] = useState<AfterpartyChoice>("");
   const [message, setMessage] = useState("");
@@ -457,7 +398,6 @@ export default function ParticipationCardPage() {
     favoriteSinger,
     favoriteSongOrVocaloidP,
     favoriteTypes,
-    favoriteMarkStyle,
     stageChoice,
     afterpartyChoice,
     message,
@@ -468,7 +408,7 @@ export default function ParticipationCardPage() {
       colorCustomized,
     },
   }), [name, profileImage, platforms, otherPlatform, genre, favoriteSinger,
-      favoriteSongOrVocaloidP, favoriteTypes, favoriteMarkStyle, stageChoice, afterpartyChoice, message, textColor, textFont, textSize, colorCustomized]);
+      favoriteSongOrVocaloidP, favoriteTypes, stageChoice, afterpartyChoice, message, textColor, textFont, textSize, colorCustomized]);
 
   useEffect(() => {
     let cancelled = false;
@@ -697,25 +637,6 @@ export default function ParticipationCardPage() {
               />
               ボカロP
             </label>
-            <span className="ml-auto text-sm">表示形式：</span>
-            <label className={choiceClass}>
-              <input
-                type="radio"
-                name="favorite-mark-style"
-                checked={favoriteMarkStyle === "underline"}
-                onChange={() => setFavoriteMarkStyle("underline")}
-              />
-              下線
-            </label>
-            <label className={choiceClass}>
-              <input
-                type="radio"
-                name="favorite-mark-style"
-                checked={favoriteMarkStyle === "check"}
-                onChange={() => setFavoriteMarkStyle("check")}
-              />
-              チェック
-            </label>
           </div>
           <input
             className={fieldClass}
@@ -723,8 +644,9 @@ export default function ParticipationCardPage() {
             maxLength={51}
             onChange={(event) => setFavoriteSongOrVocaloidP(event.target.value)}
             placeholder="好きな曲名やボカロP名を入力"
+            aria-label="好きな曲 or ボカロP"
           />
-          <small>両方選択できます。選択した表示形式でマークが付きます。</small>
+          <small>両方選択できます。選択した項目にチェックマークが付きます。</small>
         </div>
 
         <fieldset className={fieldsetClass}>

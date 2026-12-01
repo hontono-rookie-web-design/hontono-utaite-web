@@ -15,22 +15,22 @@ export default function ParticipationCardEntry() {
           参加表明カードを簡単に作成できます！
         </p>
 
-        <div className="mb-6 flex justify-center">
+        <div className="flex flex-col items-center justify-center gap-8 md:flex-row md:gap-12">
           <Image
             src="/participation-card/template-utaite.png"
             alt="参加表明カードのサンプル"
             width={1200}
             height={1600}
-            className="h-auto w-32 rounded-lg border border-gray-200 shadow-sm sm:w-40"
+            className="h-auto w-32 shrink-0 rounded-lg border border-gray-200 shadow-sm sm:w-40"
           />
-        </div>
 
-        <Link
-          href="/participation-card"
-          className="inline-block rounded-lg bg-orange-500 px-6 py-3 font-bold text-white transition-colors hover:bg-orange-600"
-        >
-          参加表明カードを作成する
-        </Link>
+          <Link
+            href="/participation-card"
+            className="inline-block rounded-xl bg-gradient-to-r from-[#0865FF] via-[#344AE0] to-[#4936A3] px-7 py-3.5 font-bold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#344AE0]"
+          >
+            参加表明カードを作成する
+          </Link>
+        </div>
       </div>
     </section>
   );
