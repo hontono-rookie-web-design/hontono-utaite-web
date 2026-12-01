@@ -388,6 +388,7 @@ export default function ParticipationCardPage() {
   const [textSize, setTextSize] = useState(100);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const isHexValid = /^#[0-9a-fA-F]{6}$/.test(hexInput);
 
   const values = useMemo<CardValues>(() => ({
     name,
@@ -767,6 +768,8 @@ export default function ParticipationCardPage() {
               <input
                 type="text"
                 aria-label="HEXカラーコード"
+                aria-invalid={!isHexValid}
+                aria-describedby={!isHexValid ? "card-hex-error" : undefined}
                 value={hexInput}
                 maxLength={7}
                 placeholder="#FF69B4"
@@ -782,6 +785,12 @@ export default function ParticipationCardPage() {
                 className={`${fieldClass} w-40 font-mono`}
               />
             </div>
+
+            {!isHexValid && (
+              <small id="card-hex-error" role="alert" className="text-[#b42318]">
+                有効なHEXカラーコードを入力してください（例：#FF69B4）。
+              </small>
+            )}
 
             <small className="opacity-70">
               HEXカラーコード（例：#FF69B4）を直接入力できます。
