@@ -33,3 +33,5 @@ jobs:
           checkpoint_range: 'true'
           effort: medium
           max_tokens_budget: '500000'
+          # Gemini API のレート制限（429）を避けるため、LLM への同時リクエストを 1 本に絞る（既定値は 8）
+          review_concurrency: '1'
