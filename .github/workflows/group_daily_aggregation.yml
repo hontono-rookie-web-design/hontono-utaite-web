@@ -60,13 +60,13 @@ jobs:
 
       - name: Run script
         env:
-            STAGE: ${{ inputs.stage }}
+          STAGE: ${{ inputs.stage }}
         run: |
-            if [ "$STAGE" = "all" ]; then
-            python -m scripts.group_daily_aggregation
-            else
-            python -m scripts.group_daily_aggregation --stage "$STAGE"
-            fi
+          if [ "$STAGE" = "all" ]; then
+          python -m scripts.group_daily_aggregation
+          else
+          python -m scripts.group_daily_aggregation --stage "$STAGE"
+          fi
 
       - name: Remove credentials.json
         if: always()
