@@ -33,7 +33,13 @@ export const metadata: Metadata = {
     title: "本当のルーキー歌い手祭り2026冬",
     description:
       "歌い手とボカロP、そしてリスナーを繋ぐ、本当のルーキー祭りの曲を歌う投稿祭「本当のルーキー歌い手祭り2026冬」の特設サイト",
-    images: [{ url: CONFIG.images.ogp, width: 1200, height: 630 }],
+    images: [
+      {
+        url: CONFIG.images.ogp.src,
+        width: CONFIG.images.ogp.width,
+        height: CONFIG.images.ogp.height,
+      },
+    ],
     type: "website",
   },
   twitter: {
@@ -41,7 +47,7 @@ export const metadata: Metadata = {
     title: "本当のルーキー歌い手祭り2026冬",
     description:
       "歌い手とボカロP、そしてリスナーを繋ぐ、本当のルーキー祭りの曲を歌う投稿祭「本当のルーキー歌い手祭り2026冬」の特設サイト",
-    images: [CONFIG.images.ogp],
+    images: [CONFIG.images.ogp.src],
   },
 };
 
