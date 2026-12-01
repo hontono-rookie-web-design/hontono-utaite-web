@@ -63,9 +63,9 @@ jobs:
           STAGE: ${{ inputs.stage }}
         run: |
           if [ "$STAGE" = "all" ]; then
-          python -m scripts.group_daily_aggregation
+            python -m scripts.group_daily_aggregation
           else
-          python -m scripts.group_daily_aggregation --stage "$STAGE"
+            python -m scripts.group_daily_aggregation --stage "$STAGE"
           fi
 
       - name: Remove credentials.json
