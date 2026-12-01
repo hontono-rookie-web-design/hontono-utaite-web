@@ -1,3 +1,4 @@
+
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
@@ -9,14 +10,12 @@ const eslintConfig = defineConfig([
   // TypeScript向けの推奨ルール
   ...nextTs,
 
-  // 既存コードで多数発生しているルールは、
-  // Status Check導入時点ではwarningとして扱う。
-  // 今後コードを修正しながら、段階的にerrorへ戻す。
+  // 静的解析の対象となるルールをerrorとして扱う。
   {
     rules: {
-      "@typescript-eslint/no-explicit-any": "warn",
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/purity": "warn",
+      "@typescript-eslint/no-explicit-any": "error",
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/purity": "error",
     },
   },
 
