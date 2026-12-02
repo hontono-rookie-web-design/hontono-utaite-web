@@ -5,6 +5,9 @@ import { staticAssetsAdapter } from "@vinext/cloudflare/cache/static-assets-adap
 import { createHash } from "node:crypto";
 import { patchCssModules } from "vite-css-modules";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [
@@ -24,7 +27,7 @@ export default defineConfig({
     modules: {
       generateScopedName(name: string, filename: string) {
         const relativePath = path
-          .relative(import.meta.dirname, filename.replace(/\?.*$/, ""))
+          .relative(__dirname, filename.replace(/\?.*$/, ""))
           .replaceAll("\\", "/");
 
         return `_${name}_${createHash("sha256")
