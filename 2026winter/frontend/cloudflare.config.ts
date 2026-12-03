@@ -3,7 +3,7 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 export default defineConfig({
   worker: defineWorker({
     // 移行テスト用のWorker名
-    name: "2026winter-utaite-vinext",
+    name: "2026winter-utaite",
 
     entrypoint: "vinext/server/fetch-handler",
 
