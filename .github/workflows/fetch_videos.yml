@@ -2,10 +2,11 @@
 name: 2026winter Fetch Videos
 
 on:
-  workflow_dispatch: # 手動実行
-  # schedule:
-    # JST 午前6:00 = UTC 前日 21:00
-    # - cron: '0 21 * * *'
+  workflow_dispatch:
+  schedule:
+    # 毎日 JST 午前8:30
+    - cron: "30 8 * * *"
+      timezone: "Asia/Tokyo"
 
 permissions:
   contents: read
