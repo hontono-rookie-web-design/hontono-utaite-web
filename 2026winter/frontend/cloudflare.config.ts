@@ -2,8 +2,12 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 import { loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => {
-  // 実行環境に応じた環境変数を読み込む。
-  const env = loadEnv(mode ?? "production", process.cwd(), "");
+  // Workerで使用する環境変数のみを読み込む。
+  const env = loadEnv(mode ?? "production", process.cwd(), [
+    "EVENT_PHASE",
+    "SPREADSHEET_ID_VIDEOS",
+    "SPREADSHEET_ID_VOTEFORM",
+  ]);
 
   return {
     worker: defineWorker({
