@@ -1,42 +1,55 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
+import { loadEnv } from "vite";
 
-export default defineConfig({
-  worker: defineWorker({
-    // 移行テスト用のWorker名
-    name: "2026winter-utaite",
+export default defineConfig(({ mode }) => {
+  // 実行環境に応じた環境変数を読み込む。
+  const env = loadEnv(mode ?? "production", process.cwd(), "");
 
-    entrypoint: "vinext/server/fetch-handler",
+  return {
+    worker: defineWorker({
+      name: "2026winter-utaite",
 
-    compatibilityDate: "2026-12-02",
-    compatibilityFlags: ["global_fetch_strictly_public"],
+      entrypoint: "vinext/server/fetch-handler",
 
-    // プレビューURLを有効化
-    previewUrls: true,
+      compatibilityDate: "2026-12-02",
+      compatibilityFlags: ["global_fetch_strictly_public"],
 
-    // 静的アセットの配信設定
-    assets: {
-      htmlHandling: "none",
-      notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
-    },
+      // プレビューURLを有効化
+      previewUrls: true,
 
-    env: {
-      ASSETS: bindings.assets(),
-    },
-
-    // Workerのログおよびトレースを有効化
-    observability: {
-      logs: {
-        enabled: true,
-        headSamplingRate: 1,
-        invocationLogs: true,
-        persist: true,
+      // 静的アセットの配信設定
+      assets: {
+        htmlHandling: "none",
+        notFoundHandling: "none",
+        runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
       },
-      traces: {
-        enabled: true,
-        headSamplingRate: 1,
-        persist: true,
+
+      // サーバー側で使用する環境変数をWorkerに渡す。
+      env: {
+        ASSETS: bindings.assets(),
+        EVENT_PHASE: bindings.text(env.EVENT_PHASE || "before"),
+        SPREADSHEET_ID_VIDEOS: bindings.text(
+          env.SPREADSHEET_ID_VIDEOS || "",
+        ),
+        SPREADSHEET_ID_VOTEFORM: bindings.text(
+          env.SPREADSHEET_ID_VOTEFORM || "",
+        ),
       },
-    },
-  }),
+
+      // Workerのログおよびトレースを有効化
+      observability: {
+        logs: {
+          enabled: true,
+          headSamplingRate: 1,
+          invocationLogs: true,
+          persist: true,
+        },
+        traces: {
+          enabled: true,
+          headSamplingRate: 1,
+          persist: true,
+        },
+      },
+    }),
+  };
 });
