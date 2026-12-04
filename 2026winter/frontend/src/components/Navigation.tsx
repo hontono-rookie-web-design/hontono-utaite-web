@@ -52,10 +52,10 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
         <ul className="menu p-4 w-72 min-h-full bg-base-100 text-base-content border-r border-primary/10 shadow-sm">
           <div className="mb-6 mt-2 px-2">
-            <h2 className="text-2xl font-bold text-slate-800">
-              本当のルーキー歌い手祭り
-              <br />
-              <span className="text-lg text-secondary">2026冬</span>
+            <h2 className="text-2xl font-bold leading-snug text-slate-800">
+              本当のルーキー
+              <span className="whitespace-nowrap">歌い手祭り</span>
+              <span className="block text-lg text-secondary">2026冬</span>
             </h2>
           </div>
 
