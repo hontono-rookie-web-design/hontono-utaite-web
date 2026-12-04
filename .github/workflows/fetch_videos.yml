@@ -1,0 +1,60 @@
+
+name: 2026winter Fetch Videos
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 毎日 JST 午前8:30 (UTC 23:30) に実行
+    - cron: "30 23 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 2026winter-fetch-videos
+  cancel-in-progress: false
+
+jobs:
+  run-script:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      GOOGLE_APPLICATION_CREDENTIALS: credentials.json
+      APP_ENV: production
+
+    defaults:
+      run:
+        working-directory: 2026winter/backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Create credentials.json
+        env:
+          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+        run: |
+          if [ -z "$GOOGLE_CREDENTIALS" ]; then
+            echo "GOOGLE_CREDENTIALS secret is not configured"
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_CREDENTIALS" > credentials.json
+          chmod 600 credentials.json
+
+      - name: Run script
+        run: |
+          python -m scripts.fetch_videos
+
+      - name: Remove credentials.json
+        if: always()
+        run: rm -f credentials.json
