@@ -27,8 +27,10 @@ HEADERS = [
     "deleted",
     "prelim_group_id",
     "final_group_id",
+    "sp_group_id",
     "prelim_rank",
     "final_rank",
+    "sp_rank",
 ]
 
 
