@@ -74,23 +74,23 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // 投稿作品ページは1時間キャッシュ
+      // 投稿作品ページのブラウザキャッシュは再検証を必須にする
       {
         source: "/submissions/songs/:path*",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=3600, must-revalidate",
+            value: "no-cache, must-revalidate, max-age=0",
           },
         ],
       },
-      // 投票ページは1時間キャッシュ
+      // 投票ページのブラウザキャッシュは再検証を必須にする
       {
         source: "/submissions/vote/:path*",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=3600, must-revalidate",
+            value: "no-cache, must-revalidate, max-age=0",
           },
         ],
       },

@@ -30,8 +30,7 @@ async function fetchSheetRows(
   revalidate: number | false = false,
 ): Promise<SheetRow[]> {
   if (!spreadsheetId) {
-    console.error(`${label}: spreadsheet ID is not configured`);
-    return [];
+    throw new Error(`${label}: spreadsheet ID is not configured`);
   }
 
   try {
@@ -39,23 +38,27 @@ async function fetchSheetRows(
     const response = await fetch(url, { next: { revalidate } });
 
     if (!response.ok) {
-      console.error(`${label}: request failed with status ${response.status}`);
-      return [];
+      throw new Error(
+        `${label}: request failed with status ${response.status}`,
+      );
     }
 
     const data: unknown = await response.json();
+
     if (!Array.isArray(data)) {
-      console.error(`${label}: unexpected response (not an array)`);
-      return [];
+      throw new Error(`${label}: unexpected response (not an array)`);
     }
 
     return data.filter(
-      (row): row is SheetRow => typeof row === "object" && row !== null && !Array.isArray(row),
+      (row): row is SheetRow =>
+        typeof row === "object" &&
+        row !== null &&
+        !Array.isArray(row),
     );
   } catch (error) {
     unstable_rethrow(error);
     console.error(`${label}: failed to fetch sheet`, error);
-    return [];
+    throw error;
   }
 }
 
@@ -81,7 +84,11 @@ export async function fetchVideosSheet(
   status: string,
   stage?: VideoStage,
 ): Promise<VideoSheetItem[]> {
-  const data = await fetchSheetRows(CONFIG.videosheets.spreadsheetId, "fetchVideosSheet");
+  const data = await fetchSheetRows(
+    CONFIG.videosheets.spreadsheetId,
+    "fetchVideosSheet",
+    300,
+  );
 
   return data
     .filter((row) => asString(row.status) === status)
@@ -110,7 +117,11 @@ export type VoteSheetItem = {
 };
 
 export async function fetchVotesSheet(stage: string): Promise<VoteSheetItem[]> {
-  const data = await fetchSheetRows(CONFIG.voteformssheets.spreadsheetId, "fetchVotesSheet");
+  const data = await fetchSheetRows(
+    CONFIG.voteformssheets.spreadsheetId,
+    "fetchVotesSheet",
+    60,
+  );
   return data
     .filter((row) => asString(row.stage) === stage)
     .filter((row) => !isDeleted(row.deleted))
