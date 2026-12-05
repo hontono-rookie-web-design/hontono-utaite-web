@@ -1,6 +1,6 @@
 import Navigation from "@/components/Navigation";
 import { CONFIG } from "@/config/config";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import type { Metadata } from "next";
 import { Noto_Sans_JP } from "next/font/google";
 import "./globals.css";

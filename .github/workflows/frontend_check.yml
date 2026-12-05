@@ -169,7 +169,7 @@ jobs:
   # Production Build
   # ============================================================
   #
-  # Next.jsのProduction Buildが成功することを確認する。
+  # FrontendのProduction Buildが成功することを確認する。
   #
   # Preview DeploymentでもBuildは行われるが、
   # Build成功をPull RequestのMerge条件として保証するため、
@@ -189,7 +189,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Next.jsのProduction Buildに使用するNode.jsを準備する。
+      # FrontendのProduction Buildに使用するNode.jsを準備する。
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -230,6 +230,6 @@ jobs:
             # クリーンインストールする。
             npm --prefix "$frontend_dir" ci
 
-            # Next.jsのProduction Buildを実行する。
+            # 各Frontendのpackage.jsonで定義されたProduction Buildを実行する。
             npm --prefix "$frontend_dir" run build
           done
