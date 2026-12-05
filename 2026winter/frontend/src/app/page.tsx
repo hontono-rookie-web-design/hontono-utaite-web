@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import Contact from "@/components/sections/Contact";
 import RelatedLinks from "@/components/sections/RelatedLinks";
 import ParticipationCardEntry from "@/components/sections/ParticipationCardEntry";
+import Sponsors from "@/components/sections/Sponsors";
 
 export default function Home() {
   return (
@@ -29,6 +30,8 @@ export default function Home() {
       <ParticipationCardEntry />
 
       <RelatedLinks />
+
+      <Sponsors />
 
       <Contact />
 
