@@ -4,8 +4,9 @@ name: 2026winter Fetch Videos
 on:
   workflow_dispatch:
   schedule:
-    # 毎日 JST 午前8:30 (UTC 23:30) に実行
-    - cron: "30 23 * * *"
+    # GitHub Actionsの定期実行遅延への暫定対応
+    - cron: "0 */3 * * *"
+
 
 permissions:
   contents: read
