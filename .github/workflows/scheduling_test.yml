@@ -1,20 +1,23 @@
 
 name: Schedule Timing Test
 
+run-name: Schedule probe (${{ github.event_name }})
+
 on:
   workflow_dispatch:
 
   schedule:
-    # A: Default UTC -> JST 09:45
-    - cron: "45 0 * * *"
+    # A: UTC default, every hour at :07 and :37
+    - cron: "7,37 * * * *"
 
-    # B: 12 hours before JST 09:53
-    # Normally runs at JST 21:53 on the previous day
-    - cron: "53 12 * * *"
-
-    # C: Explicit JST -> JST 09:59
-    - cron: "59 9 * * *"
+    # B: Explicit JST, every hour at :22 and :52
+    - cron: "22,52 * * * *"
       timezone: "Asia/Tokyo"
+
+    # C: 12-hour offset hypothesis
+    # UTC 12:53 = JST 21:53
+    # This is an observation test, not a workaround.
+    - cron: "53 12 * * *"
 
 permissions:
   contents: read
@@ -22,14 +25,24 @@ permissions:
 jobs:
   timing-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
-      - name: Display execution information
+      - name: Display scheduling diagnostics
         env:
           EVENT_NAME: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
+          RUN_ID: ${{ github.run_id }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
+          echo "=== GitHub Actions Scheduling Test ==="
           echo "Event: $EVENT_NAME"
-          echo "Schedule: $SCHEDULE"
-          echo "Actual UTC: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
-          echo "Actual JST: $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M:%S JST')"
+          echo "Scheduled cron: $SCHEDULE"
+          echo "Run ID: $RUN_ID"
+          echo "Ref: $REF"
+          echo "Commit: $SHA"
+          echo ""
+          echo "Actual UTC: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+          echo "Actual JST: $(TZ=Asia/Tokyo date '+%Y-%m-%dT%H:%M:%S%z')"
+          echo "======================================"
