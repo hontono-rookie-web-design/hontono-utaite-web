@@ -1,0 +1,35 @@
+
+name: Schedule Timing Test
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    # A: Default UTC -> JST 09:45
+    - cron: "45 0 * * *"
+
+    # B: 12 hours before JST 09:53
+    # Normally runs at JST 21:53 on the previous day
+    - cron: "53 12 * * *"
+
+    # C: Explicit JST -> JST 09:59
+    - cron: "59 9 * * *"
+      timezone: "Asia/Tokyo"
+
+permissions:
+  contents: read
+
+jobs:
+  timing-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Display execution information
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          echo "Event: $EVENT_NAME"
+          echo "Schedule: $SCHEDULE"
+          echo "Actual UTC: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "Actual JST: $(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M:%S JST')"
