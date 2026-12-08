@@ -6,11 +6,11 @@ status: # video_listシートのstatus列に書き込む値
 
 spreadsheets:
   video_list: # 参加作品動画リスト（全部門をstatus列で管理する単一シート）
-    name: "video_list_dev" # スプレッドシート名（開発用）
+    name: "video_list_2026winter_dev" # スプレッドシート名（開発用）
     sheet: "video_list" # ワークシート名
 
   excluded_list: # 参加作品動画の除外リスト（全部門で共通の単一シート）
-    name: "excluded_list_dev" # スプレッドシート名（開発用）
+    name: "excluded_list_2026winter_dev" # スプレッドシート名（開発用）
     sheet: "excluded_list" # ワークシート名
 
   ranking_result: #投票結果のシート
@@ -23,16 +23,16 @@ spreadsheets:
     rookie_sheet: "rookie" # ルーキー参加作品リストシート名
 
   vote_form_list: # 投票フォームURL一覧（stage, group_id, form_urlの3列を持つ既存シート）
-    name: "forms_list_dev" # スプレッドシート名（開発用）
+    name: "forms_list_2026winter_dev" # スプレッドシート名（開発用）
     sheet: "forms_list" # ワークシート名
 
   vote_response_counts: # 人気投票フォームの回答数集計（実行ごとに列を追加し履歴を蓄積する公開用シート）
     name: "【検証用】人気投票投票数_2026冬" # スプレッドシート名（開発用）
 
   score_list: # 人気投票スコア集計
-    name: "score_list_dev" # スプレッドシート名（開発用）
-    preliminary_sheet: "予選" #予選結果シート名
-    final_sheet: "決勝" #決勝シート名
+    name: "score_list_2026winter_dev" # スプレッドシート名（開発用）
+    preliminary_sheet: "予選" # 予選結果シート名
+    final_sheet: "決勝" # 決勝結果シート名
 
   public_prelim_score_list: # 予選人気投票スコア集計（公開用）
     name: "【検証用】予選結果_2026冬" # スプレッドシート名（開発用）

@@ -26,7 +26,7 @@ export default function ParticipationCardEntry() {
 
           <Link
             href="/participation-card"
-            className="inline-block rounded-lg bg-orange-500 px-6 py-3 font-bold text-white transition-colors hover:bg-orange-600"
+            className="inline-block rounded-xl bg-gradient-to-r from-[#0865FF] via-[#344AE0] to-[#4936A3] px-7 py-3.5 font-bold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#344AE0]"
           >
             参加表明カードを作成する
           </Link>
