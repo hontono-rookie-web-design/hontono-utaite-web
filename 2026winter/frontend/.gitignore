@@ -13,12 +13,22 @@
 # testing
 /coverage
 
-# next.js
+# vinext / Vite
+/dist/
+.vinext/
+
+# Cloudflare
+.cloudflare/
+.dev.vars*
+!.dev.vars.example
+
+# legacy build artifacts (Next.js / OpenNext / Wrangler)
 /.next/
 /out/
-
-# production
 /build
+.open-next
+.wrangler
+.vercel
 
 # misc
 .DS_Store
@@ -33,17 +43,6 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# OpenNext
-.open-next
-
-# wrangler files
-.wrangler
-.dev.vars*
-!.dev.vars.example

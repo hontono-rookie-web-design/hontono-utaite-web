@@ -9,12 +9,15 @@ const eslintConfig = defineConfig([
   // TypeScript向けの推奨ルール
   ...nextTs,
 
-  // ビルド時の生成ファイルを解析対象から除外
+  // Next.jsおよびvinextのビルド成果物・自動生成ファイルを
+  // ESLintの検査対象から除外する。
   globalIgnores([
     ".next/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "dist/**",
+    ".vinext/**",
     ".cloudflare/**",
   ]),
 ]);
