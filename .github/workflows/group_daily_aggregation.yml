@@ -2,6 +2,9 @@
 name: 2026winter Group Daily Aggregation
 
 on:
+  schedule:
+    # 毎日 JST 0:00（UTC 15:00）
+    - cron: "0 15 * * *"
   workflow_dispatch:
     inputs:
       stage:
@@ -60,7 +63,8 @@ jobs:
 
       - name: Run script
         env:
-          STAGE: ${{ inputs.stage }}
+          # 定期実行時はinputsが空になるため、全ステージ（all）を対象にする
+          STAGE: ${{ inputs.stage || 'all' }}
         run: |
           if [ "$STAGE" = "all" ]; then
             python -m scripts.group_daily_aggregation
