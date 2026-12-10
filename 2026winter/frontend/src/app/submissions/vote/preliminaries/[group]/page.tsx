@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import VoteContent, { getGroups } from "../VoteContent";
 
 export const dynamic = "force-static";
-export const revalidate = 1800;
+export const revalidate = false;
 // ビルド時に生成したグループ以外は 404 にする（リクエスト時のレンダリングを発生させない）
 export const dynamicParams = false;
 

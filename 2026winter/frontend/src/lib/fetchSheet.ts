@@ -83,11 +83,12 @@ export type VideoSheetItem = {
 export async function fetchVideosSheet(
   status: string,
   stage?: VideoStage,
+  revalidate: number | false = 3600,
 ): Promise<VideoSheetItem[]> {
   const data = await fetchSheetRows(
     CONFIG.videosheets.spreadsheetId,
     "fetchVideosSheet",
-    1800,
+    revalidate,
   );
 
   return data
@@ -116,12 +117,16 @@ export type VoteSheetItem = {
   voteEndsAt?: string;
 };
 
-export async function fetchVotesSheet(stage: string): Promise<VoteSheetItem[]> {
+export async function fetchVotesSheet(
+  stage: string,
+  revalidate: number | false = false,
+): Promise<VoteSheetItem[]> {
   const data = await fetchSheetRows(
     CONFIG.voteformssheets.spreadsheetId,
     "fetchVotesSheet",
-    1800,
+    revalidate,
   );
+
   return data
     .filter((row) => asString(row.stage) === stage)
     .filter((row) => !isDeleted(row.deleted))
