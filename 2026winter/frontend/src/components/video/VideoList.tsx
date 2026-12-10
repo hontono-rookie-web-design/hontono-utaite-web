@@ -172,7 +172,7 @@ export default function VideoList({
                       src={video.thumbnailUrl}
                       alt={video.title}
                       fill
-                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
+                      sizes="(max-width: 767px) 50vw, (max-width: 1023px) 33vw, 20vw"
                       className="object-cover transition group-hover:scale-105"
                       loading="lazy"
                       unoptimized
