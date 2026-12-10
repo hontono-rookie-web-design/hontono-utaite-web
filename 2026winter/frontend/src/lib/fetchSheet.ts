@@ -87,7 +87,7 @@ export async function fetchVideosSheet(
   const data = await fetchSheetRows(
     CONFIG.videosheets.spreadsheetId,
     "fetchVideosSheet",
-    300,
+    1800,
   );
 
   return data
@@ -120,7 +120,7 @@ export async function fetchVotesSheet(stage: string): Promise<VoteSheetItem[]> {
   const data = await fetchSheetRows(
     CONFIG.voteformssheets.spreadsheetId,
     "fetchVotesSheet",
-    60,
+    1800,
   );
   return data
     .filter((row) => asString(row.stage) === stage)

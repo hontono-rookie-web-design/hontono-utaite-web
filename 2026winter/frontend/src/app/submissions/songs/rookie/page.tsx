@@ -5,7 +5,7 @@ import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
 import { fetchVideosSheet } from "@/lib/fetchSheet";
 
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 1800;
 
 const TITLE = "楽曲一覧 ルーキー";
 
