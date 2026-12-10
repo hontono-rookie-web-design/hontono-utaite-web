@@ -24,7 +24,11 @@ export default async function Page() {
     return <TBA title={TITLE} />;
   }
 
-  const rawVideos = await fetchVideosSheet(CONFIG.videosheets.status.rookie.name);
+  const rawVideos = await fetchVideosSheet(
+    CONFIG.videosheets.status.rookie.name,
+    undefined,
+    3600,
+  );
 
   // クライアントには表示に必要な項目のみを渡す
   const videos: VideoListItem[] = rawVideos.map((item) => ({
