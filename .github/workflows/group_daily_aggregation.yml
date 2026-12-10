@@ -3,8 +3,8 @@ name: 2026winter Group Daily Aggregation
 
 on:
   schedule:
-    # 毎日 JST 0:00（UTC 15:00）
-    - cron: "0 15 * * *"
+    # 毎日 JST 0:00 と 12:00（UTC 15:00 と 3:00）
+    - cron: "0 15,3 * * *"
   workflow_dispatch:
     inputs:
       stage:
