@@ -160,7 +160,7 @@ export default function VideoList({
 
       {displayData.length > 0 && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
             {visibleItems.map((video) => (
               <div
                 key={video.videoUrl}
@@ -172,7 +172,7 @@ export default function VideoList({
                       src={video.thumbnailUrl}
                       alt={video.title}
                       fill
-                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 17vw"
                       className="object-cover transition group-hover:scale-105"
                       loading="lazy"
                       unoptimized
