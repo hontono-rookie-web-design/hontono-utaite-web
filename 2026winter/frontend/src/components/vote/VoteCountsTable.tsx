@@ -58,33 +58,33 @@ export default function VoteCountsTable({
         lastOpen = e.currentTarget.open;
         setOpen(lastOpen);
       }}
-      className="rounded-md border border-gray-200 bg-white"
+      className="rounded-md border border-b border-gray-500 bg-white"
     >
       <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold text-gray-700">
         {summary}
       </summary>
 
-      <div className="grid grid-cols-4 md:grid-cols-8 gap-2 p-2">
+      <div className="flex flex-wrap justify-center gap-2 p-2">
         {chunks.map((chunk) => {
           const start = chunk[0].group;
           const end = chunk[chunk.length - 1].group;
 
           return (
-            <table key={start} className="w-full text-xs border-collapse">
-              <caption className="text-left font-semibold text-gray-700 mb-1">
+            <table key={start} className="border-collapse  w-20 md:w-24 text-xs">
+              <caption className="text-center font-semibold text-gray-700 mb-1">
                 {label} {start}~{end}
               </caption>
               <thead>
-                <tr className="border-b border-gray-300 text-gray-600">
-                  <th className="font-medium text-left py-0.5">{label} No.</th>
-                  <th className="font-medium text-right py-0.5">投票数</th>
+                <tr className="border-b border-white bg-blue-200 text-gray-600">
+                  <th className="whitespace-nowrap border-r border-white font-medium text-center py-0.5">{label} No.</th>
+                  <th className="whitespace-nowrap font-medium text-center py-0.5">投票数</th>
                 </tr>
               </thead>
               <tbody>
                 {chunk.map((item) => (
-                  <tr key={item.group} className="border-b border-gray-100">
-                    <td className="py-0.5 tabular-nums">{item.group}</td>
-                    <td className="py-0.5 text-right tabular-nums">
+                  <tr key={item.group} className="border-b bg-blue-50 border-white">
+                    <td className="border-r border-white py-0.5 text-center tabular-nums">{item.group}</td>
+                    <td className="py-0.5 text-center tabular-nums">
                       {item.count === null ? "—" : item.count.toLocaleString("ja-JP")}
                     </td>
                   </tr>
