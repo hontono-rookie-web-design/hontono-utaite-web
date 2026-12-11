@@ -159,15 +159,8 @@ export default async function VoteContent({
   const voteInfo = forms.find((v) => v.group === activeGroup);
 
   // 投票数 途中経過
-  const DUMMY_GROUP_COUNT = 100;
-  const voteCounts: VoteCount[] = Array.from({ length: DUMMY_GROUP_COUNT }, (_, i) => {
-    const g = i + 1;
-    if (g % 13 === 0) return { group: g, count: null }; // 「—」の確認
-    if (g % 25 === 0) return { group: g, count: 12345 }; // 5桁の幅の確認
-    if (g < 10) return { group: g, count: g }; // 1桁の確認
-    return { group: g, count: (g * 37) % 1000 };
-  });
-  const voteCountsUpdatedAt: string | undefined = "2026-12-11T12:15:00+09:00";
+  const voteCounts: VoteCount[] = groups.map((g) => ({ group: g, count: null }));
+  const voteCountsUpdatedAt: string | undefined = undefined;
   const voteCountsSummary = voteCountsUpdatedAt
     ? `投票数 途中経過（${formatDate(voteCountsUpdatedAt)}時点）`
     : "投票数 途中経過";
