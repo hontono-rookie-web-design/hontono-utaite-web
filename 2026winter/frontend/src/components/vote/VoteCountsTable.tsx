@@ -60,7 +60,7 @@ export default function VoteCountsTable({
         {summary}
       </summary>
 
-      <div className="flex flex-wrap justify-center gap-2 p-2">
+      <div className="flex flex-wrap items-start justify-center gap-2 p-2">
         {chunks.map((chunk) => {
           const start = chunk[0].group;
           const end = chunk[chunk.length - 1].group;
