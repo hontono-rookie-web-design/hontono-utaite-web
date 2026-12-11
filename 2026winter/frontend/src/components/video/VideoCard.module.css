@@ -1,6 +1,6 @@
 .card {
   position: relative;
-  border: 1px solid #ccc;
+  border: 1px solid var(--color-base-300);
   border-radius: 5px;
   padding: 10px;
   width: 250px;
@@ -12,7 +12,7 @@
     transform 0.2s ease,
     box-shadow 0.2s ease;
   overflow: hidden;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 10px var(--color-video-shadow);
 }
 
 .card h3 {
@@ -33,7 +33,7 @@
 
 .card p {
   font-size: 14px;
-  color: #666;
+  color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -43,7 +43,7 @@
 
 .card:hover {
   transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 8px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 10px var(--color-video-shadow-hover);
 }
 
 .thumbnail {
@@ -67,7 +67,7 @@
 
 .author {
   font-size: 12px !important;
-  color: #666;
+  color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
   margin-top: 4px;
   width: 100%;
   overflow: hidden;
@@ -104,7 +104,7 @@
 .subtitle {
   font-size: 16px;
   font-weight: 400;
-  color: #818994;
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
   margin-top: 3px;
 }
 
@@ -130,7 +130,12 @@
 .skeletonThumbnail,
 .skeletonText,
 .skeletonTextSmall {
-  background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-base-300) 25%,
+    var(--color-base-200) 50%,
+    var(--color-base-300) 75%
+  );
   background-size: 200% 100%;
   animation: loading 1.5s infinite;
 }

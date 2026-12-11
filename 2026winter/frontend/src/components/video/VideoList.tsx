@@ -111,7 +111,7 @@ export default function VideoList({
             placeholder="検索（タイトル・投稿者）"
             value={searchText}
             onChange={(e) => handleSearchChange(e.target.value)}
-            className="w-full sm:w-72 border rounded px-3 py-1.5 text-sm"
+            className="w-full sm:w-72 border border-base-content/30 bg-base-100 text-base-content rounded px-3 py-1.5 text-sm"
           />
         </div>
 
@@ -124,7 +124,7 @@ export default function VideoList({
                 if (val === "random") return;
                 handleSortChange(val as SortType);
               }}
-              className="border rounded px-2 py-1 text-sm"
+              className="border border-base-content/30 bg-base-100 text-base-content rounded px-2 py-1 text-sm"
             >
               {randomOrder && <option value="random">ランダム</option>}
 
@@ -136,11 +136,11 @@ export default function VideoList({
             <button
               onClick={handleShuffle}
               className="
-                border rounded
+                border border-primary/30 rounded
                 px-3 py-1
                 text-sm
-                bg-blue-50 text-blue-700
-                hover:bg-blue-100
+                bg-primary/10 text-primary
+                hover:bg-primary/20
                 font-semibold
                 active:scale-95 transition
               "
@@ -148,13 +148,13 @@ export default function VideoList({
               ランダムに並び替え
             </button>
           </div>
-          <div className="text-sm text-gray-600">{displayData.length}件</div>
+          <div className="text-sm text-base-content/80">{displayData.length}件</div>
         </div>
       </div>
       {/* 空 */}
 
       {displayData.length === 0 && (
-        <div className="text-center py-20 text-gray-600">{emptyMessage}</div>
+        <div className="text-center py-20 text-base-content/80">{emptyMessage}</div>
       )}
       {/* グリッド */}
 
@@ -164,7 +164,7 @@ export default function VideoList({
             {visibleItems.map((video) => (
               <div
                 key={video.videoUrl}
-                className="flex flex-col group border border-gray-200 rounded-xl overflow-hidden transition hover:shadow-md"
+                className="flex flex-col group border border-base-300 rounded-xl overflow-hidden transition hover:shadow-md"
               >
                 <a href={video.videoUrl} target="_blank" className="flex flex-col">
                   <div className="relative aspect-video overflow-hidden">
@@ -184,7 +184,7 @@ export default function VideoList({
                       {video.title}
                     </h2>
 
-                    <p className="text-xs text-gray-600 mt-1 truncate">{video.author}</p>
+                    <p className="text-xs text-base-content/80 mt-1 truncate">{video.author}</p>
                   </div>
                 </a>
               </div>
