@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
 import Link from "next/link";
 import { VOTE_CONFIG, type VoteStage } from "./voteConfig";
+import VoteCountsTable, { type VoteCount } from "./VoteCountsTable";
 
 
 /* =========================
@@ -157,6 +158,13 @@ export default async function VoteContent({
 
   const voteInfo = forms.find((v) => v.group === activeGroup);
 
+  // 投票数 途中経過
+  const voteCounts: VoteCount[] = groups.map((g) => ({ group: g, count: null }));
+  const voteCountsUpdatedAt: string | undefined = undefined;
+  const voteCountsSummary = voteCountsUpdatedAt
+    ? `投票数 途中経過（${formatDate(voteCountsUpdatedAt)}時点）`
+    : "投票数 途中経過";
+
   // 結果発表後のみ、cutoff 以内の順位だけを扱う
   const rankedVideos =
     viewPhase === VIEW_PHASE.AFTER
@@ -224,6 +232,17 @@ export default async function VoteContent({
           <RandomGroupButton basePath={BASE_PATH} groups={groups} label={DISC_LABEL} />
         </div>
       </div>
+      {/* 投票数 途中経過 */}
+
+      {viewPhase === VIEW_PHASE.DURING && (
+        <div className="w-full max-w-[900px] mb-4">
+          <VoteCountsTable
+            voteCounts={voteCounts}
+            label={DISC_LABEL}
+            summary={voteCountsSummary}
+          />
+        </div>
+      )}
 
       <div className="w-full max-w-[900px] border-b border-gray-200 mb-6" />
       {/* RANK */}
