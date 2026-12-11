@@ -32,36 +32,19 @@ export default function RelatedLinks() {
     {
       title: "本当のルーキー投稿祭",
       desc: "関連投稿祭の詳細はこちら",
-      url: "https://twipla.jp/events/731912", // Replace with verified URL
+      url: "https://twipla.jp/events/731912", 
     },
         {
       title: "本当のNEXTAGE祭",
       desc: "関連投稿祭の詳細はこちら",
-      url: "https://twipla.jp/events/704387", // Replace with verified URL
+      url: "https://twipla.jp/events/704387", 
     },
         {
       title: "本当のルーキー打ち上げ祭",
       desc: "関連投稿祭の詳細はこちら",
-      url: "https://note.com/muk_20240901", // Replace with verified URL
+      url: "https://note.com/muk_20240901", 
     },
-    
-
-    // 以下に関連イベントのリンクを追加
-    // {
-    //   title: "本当のルーキー祭り",
-    //   desc: "ボカロP向け投稿祭の詳細はこちら",
-    //   url: "確認済みの公式URL",
-    // },
-    // {
-    //   title: "本当のNEXTAGE祭",
-    //   desc: "関連投稿祭の詳細はこちら",
-    //   url: "確認済みの公式URL",
-    // },
-    // {
-    //   title: "本当のルーキー打ち上げ祭",
-    //   desc: "関連企画の情報はこちら",
-    //   url: "確認済みの公式URL",
-    // },
+  
   ];
 
   return (
