@@ -28,13 +28,15 @@ async function fetchSheetRows(
   spreadsheetId: string,
   label: string,
   revalidate: number | false = false,
+  sheet: string | number = SHEET_INDEX,
 ): Promise<SheetRow[]> {
   if (!spreadsheetId) {
     throw new Error(`${label}: spreadsheet ID is not configured`);
   }
 
   try {
-    const url = `https://opensheet.elk.sh/${spreadsheetId}/${SHEET_INDEX}`;
+    // sheet はタブ番号（1始まり）またはタブ名
+    const url = `https://opensheet.elk.sh/${spreadsheetId}/${encodeURIComponent(String(sheet))}`;
     const response = await fetch(url, { next: { revalidate } });
 
     if (!response.ok) {
@@ -133,4 +135,73 @@ export async function fetchVotesSheet(stage: string): Promise<VoteSheetItem[]> {
       voteEndsAt: asString(row.vote_ends_at).replace(/^'/, "") || undefined,
     }))
     .filter((item) => item.group > 0);
+}
+
+export type VoteCount = {
+  group: number;
+  count: number | null;
+};
+
+export type VoteCountsSheet = {
+  voteCounts: VoteCount[];
+  updatedAt?: string;
+};
+
+const VOTE_COUNTS_GROUP_COLUMN = "グループID";
+
+/**
+ * 投票数シート（group_daily_aggregation の出力）から、最新の投票数を取得する。
+ *
+ * シートは横持ちで、A列がグループID、B列以降の見出しが取得日時（ISO 8601）。
+ * 集計のたびに右端へ列が追加されるため、見出しのうち最も新しい日時の列を最新値とする。
+ *
+ * 投票数は補助的な情報なので、取得に失敗しても例外は投げず null を返す
+ * （シートの不具合で投票ページ全体がエラーにならないようにする）。
+ */
+export async function fetchVoteCountsSheet(
+  stage: string,
+): Promise<VoteCountsSheet | null> {
+  try {
+    const data = await fetchSheetRows(
+      CONFIG.votecountssheets.spreadsheetId,
+      "fetchVoteCountsSheet",
+      300,
+      stage,
+    );
+
+    // 右端が空欄の行はキーが省略されることがあるため、全行の見出しを集める
+    const headers = new Set(data.flatMap((row) => Object.keys(row)));
+    headers.delete(VOTE_COUNTS_GROUP_COLUMN);
+
+    let latestColumn: string | undefined;
+    let latestTime = -Infinity;
+    for (const header of headers) {
+      const time = Date.parse(header);
+      if (Number.isFinite(time) && time > latestTime) {
+        latestColumn = header;
+        latestTime = time;
+      }
+    }
+
+    if (latestColumn === undefined) {
+      return { voteCounts: [], updatedAt: undefined };
+    }
+
+    const voteCounts = data
+      .map((row) => ({
+        group: asOptionalNumber(row[VOTE_COUNTS_GROUP_COLUMN]) ?? 0,
+        count:
+          asOptionalNumber(asString(row[latestColumn]).replace(/,/g, "")) ??
+          null,
+      }))
+      .filter((item) => item.group > 0)
+      .sort((a, b) => a.group - b.group);
+
+    return { voteCounts, updatedAt: latestColumn };
+  } catch (error) {
+    unstable_rethrow(error);
+    // ID未設定の場合は fetchSheetRows 内で記録されないため、ここでも記録する
+    console.warn("fetchVoteCountsSheet: vote counts are unavailable", error);
+    return null;
+  }
 }

@@ -3,12 +3,17 @@ import RandomGroupButton from "@/components/RandomGroupButton";
 import TBA from "@/components/TBA";
 import { CONFIG } from "@/config/config";
 import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
-import { fetchVideosSheet, fetchVotesSheet, type VideoSheetItem } from "@/lib/fetchSheet";
+import {
+  fetchVideosSheet,
+  fetchVotesSheet,
+  type VideoSheetItem,
+  type VoteCount,
+} from "@/lib/fetchSheet";
 import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
 import Link from "next/link";
 import { VOTE_CONFIG, type VoteStage } from "./voteConfig";
-import VoteCountsTable, { type VoteCount } from "./VoteCountsTable";
+import VoteCountsTable from "./VoteCountsTable";
 
 
 /* =========================

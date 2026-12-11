@@ -25,6 +25,11 @@ export const CONFIG = {
     finals: { name: "決勝" },
   },
 
+  // 人気投票の投票数（途中経過）。タブ名は voteformssheets の name（「予選」「決勝」）と共通
+  votecountssheets: {
+    spreadsheetId: process.env.SPREADSHEET_ID_VOTECOUNTS!,
+  },
+
   images: {
     // トップのロゴ画像。現在は仮画像なので、本番画像は同名で上書きする（サイズが違う場合は width/height も変更）。
     logo: {

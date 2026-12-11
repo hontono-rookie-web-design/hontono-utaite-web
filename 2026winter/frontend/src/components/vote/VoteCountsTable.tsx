@@ -1,11 +1,7 @@
 "use client";
 
+import type { VoteCount } from "@/lib/fetchSheet";
 import { useState } from "react";
-
-export type VoteCount = {
-  group: number;
-  count: number | null;
-};
 
 /* =========================
    開閉状態の保持
