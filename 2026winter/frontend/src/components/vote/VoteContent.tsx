@@ -5,9 +5,9 @@ import { CONFIG } from "@/config/config";
 import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
 import {
   fetchVideosSheet,
+  fetchVoteCountsSheet,
   fetchVotesSheet,
   type VideoSheetItem,
-  type VoteCount,
 } from "@/lib/fetchSheet";
 import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
@@ -152,7 +152,13 @@ export default async function VoteContent({
     return <TBA title={`人気投票 ${PHASE_LABEL}`} />;
   }
 
-  const { videos, forms, groups } = await fetchVoteData(stage);
+  // 投票数（途中経過）は投票期間中のみ、既存データと並行して取得する
+  const [{ videos, forms, groups }, voteCountsSheet] = await Promise.all([
+    fetchVoteData(stage),
+    viewPhase === VIEW_PHASE.DURING
+      ? fetchVoteCountsSheet(config.voteSheet)
+      : Promise.resolve(null),
+  ]);
 
   /* =========================
      group
@@ -164,10 +170,9 @@ export default async function VoteContent({
   const voteInfo = forms.find((v) => v.group === activeGroup);
 
   // 投票数 途中経過
-  const voteCounts: VoteCount[] = groups.map((g) => ({ group: g, count: null }));
-  const voteCountsUpdatedAt: string | undefined = undefined;
-  const voteCountsSummary = voteCountsUpdatedAt
-    ? `投票数 途中経過（${formatDate(voteCountsUpdatedAt)}時点）`
+  const voteCounts = voteCountsSheet?.voteCounts ?? [];
+  const voteCountsSummary = voteCountsSheet?.updatedAt
+    ? `投票数 途中経過（${formatDate(voteCountsSheet.updatedAt)}時点）`
     : "投票数 途中経過";
 
   // 結果発表後のみ、cutoff 以内の順位だけを扱う
