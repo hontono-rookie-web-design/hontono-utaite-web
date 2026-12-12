@@ -27,7 +27,6 @@ function isDeleted(value: unknown): boolean {
 async function fetchSheetRows(
   spreadsheetId: string,
   label: string,
-  revalidate?: number,
 ): Promise<SheetRow[]> {
   if (!spreadsheetId) {
     throw new Error(`${label}: spreadsheet ID is not configured`);
@@ -36,10 +35,7 @@ async function fetchSheetRows(
   try {
     const url = `https://opensheet.elk.sh/${spreadsheetId}/${SHEET_INDEX}`;
 
-    const response =
-      revalidate === undefined
-        ? await fetch(url)
-        : await fetch(url, { next: { revalidate } });
+    const response = await fetch(url);
 
     if (!response.ok) {
       throw new Error(
@@ -87,12 +83,10 @@ export type VideoSheetItem = {
 export async function fetchVideosSheet(
   status: string,
   stage?: VideoStage,
-  revalidate?: number,
 ): Promise<VideoSheetItem[]> {
   const data = await fetchSheetRows(
     CONFIG.videosheets.spreadsheetId,
     "fetchVideosSheet",
-    revalidate,
   );
 
   return data
@@ -123,12 +117,10 @@ export type VoteSheetItem = {
 
 export async function fetchVotesSheet(
   stage: string,
-  revalidate?: number,
 ): Promise<VoteSheetItem[]> {
   const data = await fetchSheetRows(
     CONFIG.voteformssheets.spreadsheetId,
     "fetchVotesSheet",
-    revalidate,
   );
 
   return data
