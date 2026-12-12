@@ -8,3 +8,34 @@ body {
   font-family: var(--font-noto-sans-jp), sans-serif;
   background-color: var(--color-base-100);
 }
+
+/* FE10: Keep scrollbar width stable and show it while scrolling */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+
+html.is-scrolling {
+  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+}
+
+/* Fallback for browsers without standard scrollbar styling */
+@supports not (scrollbar-color: auto) {
+  html::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  html.is-scrolling::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.45);
+  }
+}
