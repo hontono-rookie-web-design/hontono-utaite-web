@@ -52,7 +52,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
         <ul className="menu p-4 w-72 min-h-full bg-base-100 text-base-content border-r border-primary/10 shadow-sm">
           <div className="mb-6 mt-2 px-2">
-            <h2 className="text-2xl font-bold leading-snug text-slate-800">
+            <h2 className="text-2xl font-bold leading-snug text-base-content">
               本当のルーキー
               <span className="whitespace-nowrap">歌い手祭り</span>
               <span className="block text-lg text-secondary">2026冬</span>
@@ -61,7 +61,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
           <li className="mb-2">
             <Link href="/" prefetch={false} onClick={closeDrawer} className="font-semibold">
-              <Home className="w-5 h-5 mr-3 text-slate-400" />
+              <Home className="w-5 h-5 mr-3 text-base-content/60" />
               トップページ
             </Link>
           </li>
@@ -73,7 +73,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
           <li>
             <Link href="/submissions/songs/rookie" prefetch={false} onClick={closeDrawer}>
               <Music className="w-4 h-4 mr-3 text-slate-400" />
-              楽曲一覧 ルーキー
+              楽曲一覧
             </Link>
           </li>
 
@@ -83,14 +83,14 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
           <li>
             <Link href="/submissions/vote/preliminaries" prefetch={false} onClick={closeDrawer}>
-              <Vote className="w-4 h-4 mr-3 text-slate-400" />
+              <Vote className="w-4 h-4 mr-3 text-base-content/60" />
               人気投票 予選
             </Link>
           </li>
 
           <li>
             <Link href="/submissions/vote/finals" prefetch={false} onClick={closeDrawer}>
-              <Vote className="w-4 h-4 mr-3 text-slate-400" />
+              <Vote className="w-4 h-4 mr-3 text-base-content/60" />
               人気投票 決勝
             </Link>
           </li>
@@ -105,7 +105,7 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
               prefetch={false}
               onClick={closeDrawer}
             >
-              <ImagePlus className="w-4 h-4 mr-3 text-slate-400" />
+              <ImagePlus className="w-4 h-4 mr-3 text-base-content/60" />
               参加表明カードメーカー
             </Link>
           </li>

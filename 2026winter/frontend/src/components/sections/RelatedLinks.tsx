@@ -32,27 +32,26 @@ export default function RelatedLinks() {
     {
       title: "本当のルーキー投稿祭",
       desc: "関連投稿祭の詳細はこちら",
-      url: "https://twipla.jp/events/731912", 
+      url: "https://twipla.jp/events/731912",
     },
-        {
+    {
       title: "本当のNEXTAGE祭",
       desc: "関連投稿祭の詳細はこちら",
-      url: "https://twipla.jp/events/704387", 
+      url: "https://twipla.jp/events/704387",
     },
-        {
+    {
       title: "本当のルーキー打ち上げ祭",
-      desc: "関連投稿祭の詳細はこちら",
-      url: "https://note.com/muk_20240901", 
+      desc: "関連企画の情報はこちら",
+      url: "https://note.com/muk_20240901",
     },
-  
   ];
 
   return (
-    <section id="links" className="w-full py-12 bg-slate-50">
+    <section id="links" className="w-full py-12 bg-base-200">
       <div className="max-w-4xl mx-auto px-6">
         <div className="flex items-center gap-3 mb-8">
           <LinkIcon className="text-primary w-8 h-8" />
-          <h3 className="text-2xl md:text-3xl font-bold text-slate-800">
+          <h3 className="text-2xl md:text-3xl font-bold text-base-content">
             関連リンク
           </h3>
         </div>
@@ -60,7 +59,7 @@ export default function RelatedLinks() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* 左側：本イベント関連 */}
           <div className="space-y-4">
-            <h4 className="font-semibold text-slate-700 border-b border-white pb-2">
+            <h4 className="font-semibold text-base-content border-b border-base-300 pb-2">
               本イベント関連
             </h4>
 
@@ -70,12 +69,12 @@ export default function RelatedLinks() {
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block p-4 bg-white rounded-xl shadow-sm border border-slate-100 hover:border-primary/50 hover:shadow-md transition-all"
+                className="block p-4 bg-base-100 rounded-xl shadow-sm border border-base-300 hover:border-secondary/50 hover:shadow-md transition-all"
               >
                 <div className="font-bold text-secondary text-sm mb-1">
                   {link.title}
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-base-content/70">
                   {link.desc}
                 </div>
               </a>
@@ -84,7 +83,7 @@ export default function RelatedLinks() {
 
           {/* 右側：関連イベント・企画 */}
           <div className="space-y-4">
-            <h4 className="font-semibold text-slate-700 border-b border-white pb-2">
+            <h4 className="font-semibold text-base-content border-b border-base-300 pb-2">
               関連イベント・企画
             </h4>
 
@@ -94,12 +93,12 @@ export default function RelatedLinks() {
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block p-4 bg-white rounded-xl shadow-sm border border-slate-100 hover:border-secondary/50 hover:shadow-md transition-all"
+                className="block p-4 bg-base-100 rounded-xl shadow-sm border border-base-300 hover:border-secondary/50 hover:shadow-md transition-all"
               >
                 <div className="font-bold text-secondary text-sm mb-1">
                   {link.title}
                 </div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-base-content/70">
                   {link.desc}
                 </div>
               </a>

@@ -7,7 +7,7 @@ import { fetchVideosSheet } from "@/lib/fetchSheet";
 export const dynamic = "force-static";
 export const revalidate = 300;
 
-const TITLE = "楽曲一覧 ルーキー";
+const TITLE = "楽曲一覧";
 
 function isBeforePhase(phase: string) {
   switch (phase) {
@@ -44,14 +44,13 @@ export default async function Page() {
           <h1 className="text-3xl md:text-4xl font-bold leading-tight">{TITLE}</h1>
 
           <p className="text-sm text-gray-500 mt-1">
-            「{CONFIG.event.name}
-            」のルーキー参加楽曲を掲載しています。
+            「{CONFIG.event.name}」の参加楽曲を掲載しています。
           </p>
 
-          <div className="mt-4 border-b border-gray-200 w-full" />
+          <div className="mt-4 border-b border-base-300 w-full" />
         </div>
 
-        <VideoList videos={videos} emptyMessage="ルーキー楽曲はまだありません。" />
+        <VideoList videos={videos} emptyMessage="参加楽曲はまだありません。" />
       </div>
     </main>
   );
