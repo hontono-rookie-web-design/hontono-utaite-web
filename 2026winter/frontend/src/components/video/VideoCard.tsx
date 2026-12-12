@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -21,11 +20,11 @@ export default function VideoCard({ video }: { video: Video }) {
       <div
         className="
           group relative flex aspect-square w-[250px] cursor-pointer
-          flex-col overflow-hidden rounded-[5px] border border-[#ccc]
-          p-[10px] shadow-[0_4px_10px_rgba(0,0,0,0.5)]
+          flex-col overflow-hidden rounded-[5px] border border-base-300
+          p-[10px] shadow-[0_4px_10px_var(--color-video-shadow)]
           transition-[transform,box-shadow] duration-200 ease-in-out
           hover:-translate-y-2 hover:scale-[1.02]
-          hover:shadow-[0_8px_10px_rgba(0,0,0,0.15)]
+          hover:shadow-[0_8px_10px_var(--color-video-shadow-hover)]
         "
       >
         <Image
@@ -42,7 +41,7 @@ export default function VideoCard({ video }: { video: Video }) {
             {video.title}
           </h3>
 
-          <p className="mt-1 truncate text-xs text-[#666]">
+          <p className="mt-1 truncate text-xs text-base-content/80">
             {video.author}
           </p>
         </div>

@@ -47,7 +47,7 @@ export default async function Page() {
             「{CONFIG.event.name}」の参加楽曲を掲載しています。
           </p>
 
-          <div className="mt-4 border-b border-gray-200 w-full" />
+          <div className="mt-4 border-b border-base-300 w-full" />
         </div>
 
         <VideoList videos={videos} emptyMessage="参加楽曲はまだありません。" />

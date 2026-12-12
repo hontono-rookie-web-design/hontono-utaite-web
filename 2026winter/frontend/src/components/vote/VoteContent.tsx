@@ -110,10 +110,10 @@ function cleanDescription(text?: string) {
 }
 
 function medalClass(rank: number) {
-  if (rank === 1) return "bg-yellow-100";
-  if (rank === 2) return "bg-gray-200";
-  if (rank === 3) return "bg-orange-100";
-  return "bg-gray-100";
+  if (rank === 1) return "bg-rank-gold text-rank-content";
+  if (rank === 2) return "bg-rank-silver text-rank-content";
+  if (rank === 3) return "bg-rank-bronze text-rank-content";
+  return "bg-base-200 text-base-content";
 }
 
 /* =========================
@@ -176,7 +176,7 @@ export default async function VoteContent({
       <div className="text-center mb-6 w-full max-w-[900px]">
         <h1 className="text-3xl md:text-4xl font-bold">人気投票 {PHASE_LABEL}</h1>
 
-        <p className="text-sm text-gray-600 mt-2">
+        <p className="text-sm text-base-content/80 mt-2">
           「{CONFIG.event.name}」
           {stage === "preliminaries" ? "参加楽曲を" : `${PHASE_LABEL}の楽曲を`}
           {DISC_LABEL}
@@ -184,17 +184,17 @@ export default async function VoteContent({
         </p>
 
         {viewPhase === VIEW_PHASE.DURING && voteInfo?.voteEndsAt && (
-          <p className="mt-2 text-sm font-semibold text-red-600">
+          <p className="mt-2 text-sm font-semibold text-error">
             投票締切：
             {formatDate(voteInfo.voteEndsAt)}
           </p>
         )}
 
         {viewPhase === VIEW_PHASE.AFTER && (
-          <p className="mt-2 text-sm font-semibold text-gray-700">人気投票は終了しました</p>
+          <p className="mt-2 text-sm font-semibold text-base-content/90">人気投票は終了しました</p>
         )}
 
-        <div className="mt-4 border-b border-gray-200 w-full" />
+        <div className="mt-4 border-b border-base-300 w-full" />
       </div>
       {/* DISC SELECT */}
 
@@ -208,8 +208,8 @@ export default async function VoteContent({
               href={`${BASE_PATH}/${g}`}
               prefetch={false}
               scroll={false}
-              className={`text-xs py-1 rounded-md border text-center
-                ${activeGroup === g ? "bg-black text-white" : "bg-white text-gray-700"}
+              className={`text-xs py-1 rounded-md border border-base-content/30 text-center
+                ${activeGroup === g ? "bg-neutral text-neutral-content" : "bg-base-100 text-base-content/90"}
               `}
             >
               <span className="font-medium">{DISC_LABEL} </span>
@@ -225,7 +225,7 @@ export default async function VoteContent({
         </div>
       </div>
 
-      <div className="w-full max-w-[900px] border-b border-gray-200 mb-6" />
+      <div className="w-full max-w-[900px] border-b border-base-300 mb-6" />
       {/* RANK */}
 
       {rankedVideos.length > 0 && (
@@ -243,7 +243,7 @@ export default async function VoteContent({
               grid-cols-[40px_56px_1fr_90px]
               sm:grid-cols-[60px_60px_1fr_160px]
               gap-2
-              text-sm mb-1 font-semibold text-gray-600
+              text-sm mb-1 font-semibold text-base-content/80
             "
           >
             <div>順位</div>
@@ -320,7 +320,7 @@ export default async function VoteContent({
             target="_blank"
             className="
               px-6 py-2 rounded
-              bg-blue-500 text-white text-sm
+              bg-primary text-primary-content text-sm
               min-w-[260px]
               text-center
             "
@@ -337,7 +337,7 @@ export default async function VoteContent({
             target="_blank"
             className="
               px-6 py-2 rounded
-              bg-red-400 text-white text-sm
+              bg-secondary text-secondary-content text-sm
               min-w-[260px]
               text-center
             "
@@ -359,7 +359,7 @@ export default async function VoteContent({
             rel="noopener noreferrer"
             className="
               group w-full max-w-[900px]
-              rounded-xl bg-white p-4 shadow-sm
+              rounded-xl bg-base-100 p-4 shadow-sm
               transition-all duration-200
               hover:shadow-md hover:-translate-y-[1px]
               block
@@ -379,11 +379,11 @@ export default async function VoteContent({
 
               <div className="flex flex-col flex-1 min-w-0">
                 <h2 className="font-bold line-clamp-2 group-hover:underline">{item.title}</h2>
-                <p className="text-sm text-gray-700 truncate">{item.creator}</p>
+                <p className="text-sm text-base-content/90 truncate">{item.creator}</p>
 
-                <p className="text-xs text-gray-500">{formatDate(item.publishedAt)}</p>
+                <p className="text-xs text-base-content/70">{formatDate(item.publishedAt)}</p>
 
-                <p className="text-sm text-gray-600 mt-2 line-clamp-2 break-words">
+                <p className="text-sm text-base-content/80 mt-2 line-clamp-2 break-words">
                   {cleanDescription(item.description)}
                 </p>
               </div>
