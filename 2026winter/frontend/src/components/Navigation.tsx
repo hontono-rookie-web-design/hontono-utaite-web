@@ -72,8 +72,8 @@ export default function Navigation({ children }: { children: React.ReactNode }) 
 
           <li>
             <Link href="/submissions/songs/rookie" prefetch={false} onClick={closeDrawer}>
-              <Music className="w-4 h-4 mr-3 text-base-content/60" />
-              楽曲一覧 ルーキー
+              <Music className="w-4 h-4 mr-3 text-slate-400" />
+              楽曲一覧
             </Link>
           </li>
 
