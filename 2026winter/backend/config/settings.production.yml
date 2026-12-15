@@ -52,7 +52,7 @@ vote_grouping: # 投票グループ分け関連パラメータ
   group_num: 9 # 予選の合計グループ数（1グループ5～6曲になる値を指定）
 
 vote_grouping_final: # 決勝グループ分け関連パラメータ
-  group_num: 12 # 決勝のDisc数
+  group_num: 1 # 決勝のDisc数
   final_border: 1 # 予選の何位までを決勝進出とするか
 
 vote_form: # 投票フォーム関連パラメータ
@@ -65,12 +65,12 @@ vote_form: # 投票フォーム関連パラメータ
 
 # 予選集計
 prelim_aggregation:
-  number_of_groups: 75 # 予選のグループ数（集計対象とする数）
-  public_rank_limit: 3 # 公開する順位のボーダー（上位3位までを公開する場合は3を指定）
+  number_of_groups: 9 # 予選のグループ数（集計対象とする数）
+  public_rank_limit: 1 # 公開する順位のボーダー（上位3位までを公開する場合は3を指定）
   public_score_limit: 1 # 公開するスコアのボーダー（上位1位までを公開する場合は1を指定）
 
 # 決勝集計
 final_aggregation:
-  number_of_groups: 12 # 決勝のグループ数（集計対象とする数）
+  number_of_groups: 1 # 決勝のグループ数（集計対象とする数）
   public_rank_limit: null # 公開する順位のボーダー（nullですべての順位を公開）
   public_score_limit: null # 公開するスコアのボーダー（nullですべてのスコアを公開）
