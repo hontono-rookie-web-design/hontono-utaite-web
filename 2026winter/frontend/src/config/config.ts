@@ -4,7 +4,7 @@ export const CONFIG = {
   },
 
   ranking: {
-    prelim_cutoff: 3,
+    prelim_cutoff: 1,
     final_cutoff: null,
   },
 
