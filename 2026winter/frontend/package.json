@@ -11,7 +11,8 @@
     "preview": "vite build && vite preview",
     "deploy": "vinext-cloudflare deploy",
     "upload": "vinext-cloudflare deploy --no-promote",
-    "cf-typegen": "cf workers types"
+    "cf-typegen": "cf workers types",
+    "check:deploy-config": "node scripts/check-deploy-config.mjs"
   },
   "dependencies": {
     "@vinext/cloudflare": "^1.5.0",
