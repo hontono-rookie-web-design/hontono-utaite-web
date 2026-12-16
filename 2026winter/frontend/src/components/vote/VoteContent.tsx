@@ -5,7 +5,6 @@ import { CONFIG } from "@/config/config";
 import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
 import {
   fetchVideosSheet,
-  fetchVoteCountsSheet,
   fetchVotesSheet,
   type VideoSheetItem,
 } from "@/lib/fetchSheet";
@@ -13,8 +12,7 @@ import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
 import Link from "next/link";
 import { VOTE_CONFIG, type VoteStage } from "./voteConfig";
-import VoteCountsTable from "./VoteCountsTable";
-
+import VoteCountsClient from "./VoteCountsClient";
 
 /* =========================
    表示フェーズ定義（安全化）
@@ -153,12 +151,7 @@ export default async function VoteContent({
   }
 
   // 投票数（途中経過）は投票期間中のみ、既存データと並行して取得する
-  const [{ videos, forms, groups }, voteCountsSheet] = await Promise.all([
-    fetchVoteData(stage),
-    viewPhase === VIEW_PHASE.DURING
-      ? fetchVoteCountsSheet(config.voteSheet)
-      : Promise.resolve(null),
-  ]);
+  const { videos, forms, groups } = await fetchVoteData(stage);
 
   /* =========================
      group
@@ -168,12 +161,6 @@ export default async function VoteContent({
   const displayVideos = activeGroup === null ? [] : videos.filter((v) => v.group === activeGroup);
 
   const voteInfo = forms.find((v) => v.group === activeGroup);
-
-  // 投票数 途中経過
-  const voteCounts = voteCountsSheet?.voteCounts ?? [];
-  const voteCountsSummary = voteCountsSheet?.updatedAt
-    ? `投票数 途中経過（${formatDate(voteCountsSheet.updatedAt)}時点）`
-    : "投票数 途中経過";
 
   // 結果発表後のみ、cutoff 以内の順位だけを扱う
   const rankedVideos =
@@ -246,10 +233,10 @@ export default async function VoteContent({
 
       {viewPhase === VIEW_PHASE.DURING && (
         <div className="w-full max-w-[900px] mb-4">
-          <VoteCountsTable
-            voteCounts={voteCounts}
+          <VoteCountsClient
+            spreadsheetId={CONFIG.votecountssheets.spreadsheetId}
+            sheet={config.voteSheet}
             label={DISC_LABEL}
-            summary={voteCountsSummary}
           />
         </div>
       )}
