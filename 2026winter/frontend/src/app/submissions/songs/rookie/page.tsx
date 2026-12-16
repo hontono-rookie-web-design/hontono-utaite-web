@@ -5,9 +5,9 @@ import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
 import { fetchVideosSheet } from "@/lib/fetchSheet";
 
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 3600;
 
-const TITLE = "楽曲一覧 ルーキー";
+const TITLE = "楽曲一覧";
 
 function isBeforePhase(phase: string) {
   switch (phase) {
@@ -24,7 +24,9 @@ export default async function Page() {
     return <TBA title={TITLE} />;
   }
 
-  const rawVideos = await fetchVideosSheet(CONFIG.videosheets.status.rookie.name);
+  const rawVideos = await fetchVideosSheet(
+    CONFIG.videosheets.status.rookie.name,
+  );
 
   // クライアントには表示に必要な項目のみを渡す
   const videos: VideoListItem[] = rawVideos.map((item) => ({
@@ -44,14 +46,13 @@ export default async function Page() {
           <h1 className="text-3xl md:text-4xl font-bold leading-tight">{TITLE}</h1>
 
           <p className="text-sm text-gray-500 mt-1">
-            「{CONFIG.event.name}
-            」のルーキー参加楽曲を掲載しています。
+            「{CONFIG.event.name}」の参加楽曲を掲載しています。
           </p>
 
-          <div className="mt-4 border-b border-gray-200 w-full" />
+          <div className="mt-4 border-b border-base-300 w-full" />
         </div>
 
-        <VideoList videos={videos} emptyMessage="ルーキー楽曲はまだありません。" />
+        <VideoList videos={videos} emptyMessage="参加楽曲はまだありません。" />
       </div>
     </main>
   );

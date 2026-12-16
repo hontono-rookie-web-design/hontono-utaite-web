@@ -29,9 +29,9 @@ export default function RandomGroupButton({
       onClick={selectRandomGroup}
       className="
         text-xs py-1 px-3
-        rounded-md border
-        bg-blue-50 text-blue-700
-        hover:bg-blue-100
+        rounded-md border border-primary/30
+        bg-primary/10 text-primary
+        hover:bg-primary/20
         font-semibold
       "
     >

@@ -166,7 +166,7 @@ export default function Hero() {
           />
         </h1>
 
-        <p className="text-xl md:text-2xl text-slate-600 mb-10 font-medium">
+        <p className="text-xl md:text-2xl text-base-content/80 mb-10 font-medium">
           本当のルーキー祭りの曲を歌う投稿祭「本当のルーキー歌い手祭り2026冬」の特設サイト
         </p>
 
@@ -174,13 +174,13 @@ export default function Hero() {
           {renderCTA()}
         </div>
 
-        <p className="mt-8 text-sm text-slate-500 max-w-md mx-auto">
+        <p className="mt-8 text-sm text-base-content/70 max-w-md mx-auto">
           投稿祭の進行は
           <a
             href="https://x.com/hontono_utaite"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-link font-medium hover:underline"
+            className="text-primary font-medium hover:underline"
           >
             公式Xアカウント
           </a>

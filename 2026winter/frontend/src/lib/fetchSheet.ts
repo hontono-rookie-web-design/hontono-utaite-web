@@ -1,3 +1,4 @@
+
 import { CONFIG } from "@/config/config";
 import { unstable_rethrow } from "next/navigation";
 
@@ -27,7 +28,6 @@ function isDeleted(value: unknown): boolean {
 async function fetchSheetRows(
   spreadsheetId: string,
   label: string,
-  revalidate: number | false = false,
   sheet: string | number = SHEET_INDEX,
 ): Promise<SheetRow[]> {
   if (!spreadsheetId) {
@@ -37,7 +37,7 @@ async function fetchSheetRows(
   try {
     // sheet はタブ番号（1始まり）またはタブ名
     const url = `https://opensheet.elk.sh/${spreadsheetId}/${encodeURIComponent(String(sheet))}`;
-    const response = await fetch(url, { next: { revalidate } });
+    const response = await fetch(url);
 
     if (!response.ok) {
       throw new Error(
@@ -89,7 +89,6 @@ export async function fetchVideosSheet(
   const data = await fetchSheetRows(
     CONFIG.videosheets.spreadsheetId,
     "fetchVideosSheet",
-    300,
   );
 
   return data
@@ -118,12 +117,14 @@ export type VoteSheetItem = {
   voteEndsAt?: string;
 };
 
-export async function fetchVotesSheet(stage: string): Promise<VoteSheetItem[]> {
+export async function fetchVotesSheet(
+  stage: string,
+): Promise<VoteSheetItem[]> {
   const data = await fetchSheetRows(
     CONFIG.voteformssheets.spreadsheetId,
     "fetchVotesSheet",
-    60,
   );
+
   return data
     .filter((row) => asString(row.stage) === stage)
     .filter((row) => !isDeleted(row.deleted))
@@ -165,7 +166,6 @@ export async function fetchVoteCountsSheet(
     const data = await fetchSheetRows(
       CONFIG.votecountssheets.spreadsheetId,
       "fetchVoteCountsSheet",
-      300,
       stage,
     );
 
@@ -175,8 +175,10 @@ export async function fetchVoteCountsSheet(
 
     let latestColumn: string | undefined;
     let latestTime = -Infinity;
+
     for (const header of headers) {
       const time = Date.parse(header);
+
       if (Number.isFinite(time) && time > latestTime) {
         latestColumn = header;
         latestTime = time;
@@ -200,6 +202,7 @@ export async function fetchVoteCountsSheet(
     return { voteCounts, updatedAt: latestColumn };
   } catch (error) {
     unstable_rethrow(error);
+
     // ID未設定の場合は fetchSheetRows 内で記録されないため、ここでも記録する
     console.warn("fetchVoteCountsSheet: vote counts are unavailable", error);
     return null;

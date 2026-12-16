@@ -4,7 +4,62 @@
   themes: winter --default;
 }
 
+/* サイト固有のカラー定義 */
+@theme static {
+  /* CTAボタン */
+  --color-cta-start: #0865ff;
+  --color-cta-middle: #344ae0;
+  --color-cta-end: #4936a3;
+  --color-cta-content: #ffffff;
+
+  /* ランキング */
+  --color-rank-gold: #fef9c2;
+  --color-rank-silver: #e5e7eb;
+  --color-rank-bronze: #ffedd4;
+  --color-rank-content: #1f2937;
+
+  /* 動画カードのシャドウ */
+  --color-video-shadow: rgb(0 0 0 / 50%);
+  --color-video-shadow-hover: rgb(0 0 0 / 15%);
+
+  /* 参加表明カードの描画色（6桁のHEX形式で指定） */
+  --color-card-default-text: #222222;
+  --color-card-default-mark: #ff0208;
+}
+
 body {
   font-family: var(--font-noto-sans-jp), sans-serif;
   background-color: var(--color-base-100);
+  color: var(--color-base-content);
+}
+
+/* FE10: Keep scrollbar width stable and show it while scrolling */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+
+html.is-scrolling {
+  scrollbar-color: color-mix(in oklab, var(--color-base-content) 45%, transparent) transparent;
+}
+
+/* Fallback for browsers without standard scrollbar styling */
+@supports not (scrollbar-color: auto) {
+  html::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 9999px;
+  }
+
+  html.is-scrolling::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  }
 }
