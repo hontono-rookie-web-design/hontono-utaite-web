@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
     "EVENT_PHASE",
     "SPREADSHEET_ID_VIDEOS",
     "SPREADSHEET_ID_VOTEFORM",
+    "SPREADSHEET_ID_VOTECOUNTS",
   ]);
 
   return {
@@ -40,6 +41,9 @@ export default defineConfig(({ mode }) => {
         ),
         SPREADSHEET_ID_VOTEFORM: bindings.text(
           env.SPREADSHEET_ID_VOTEFORM || "",
+        ),
+        SPREADSHEET_ID_VOTECOUNTS: bindings.text(
+          env.SPREADSHEET_ID_VOTECOUNTS || "",
         ),
       },
 

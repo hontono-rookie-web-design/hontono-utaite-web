@@ -1,3 +1,4 @@
+
 import { CONFIG } from "@/config/config";
 import { unstable_rethrow } from "next/navigation";
 
@@ -27,14 +28,15 @@ function isDeleted(value: unknown): boolean {
 async function fetchSheetRows(
   spreadsheetId: string,
   label: string,
+  sheet: string | number = SHEET_INDEX,
 ): Promise<SheetRow[]> {
   if (!spreadsheetId) {
     throw new Error(`${label}: spreadsheet ID is not configured`);
   }
 
   try {
-    const url = `https://opensheet.elk.sh/${spreadsheetId}/${SHEET_INDEX}`;
-
+    // sheet はタブ番号（1始まり）またはタブ名
+    const url = `https://opensheet.elk.sh/${spreadsheetId}/${encodeURIComponent(String(sheet))}`;
     const response = await fetch(url);
 
     if (!response.ok) {

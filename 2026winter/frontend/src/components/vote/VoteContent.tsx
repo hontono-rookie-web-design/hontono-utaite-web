@@ -3,12 +3,16 @@ import RandomGroupButton from "@/components/RandomGroupButton";
 import TBA from "@/components/TBA";
 import { CONFIG } from "@/config/config";
 import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
-import { fetchVideosSheet, fetchVotesSheet, type VideoSheetItem } from "@/lib/fetchSheet";
+import {
+  fetchVideosSheet,
+  fetchVotesSheet,
+  type VideoSheetItem,
+} from "@/lib/fetchSheet";
 import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
 import Link from "next/link";
 import { VOTE_CONFIG, type VoteStage } from "./voteConfig";
-
+import VoteCountsClient from "./VoteCountsClient";
 
 /* =========================
    表示フェーズ定義（安全化）
@@ -146,6 +150,7 @@ export default async function VoteContent({
     return <TBA title={`人気投票 ${PHASE_LABEL}`} />;
   }
 
+  // 投票数（途中経過）は投票期間中のみ、既存データと並行して取得する
   const { videos, forms, groups } = await fetchVoteData(stage);
 
   /* =========================
@@ -224,6 +229,17 @@ export default async function VoteContent({
           <RandomGroupButton basePath={BASE_PATH} groups={groups} label={DISC_LABEL} />
         </div>
       </div>
+      {/* 投票数 途中経過 */}
+
+      {viewPhase === VIEW_PHASE.DURING && (
+        <div className="w-full max-w-[900px] mb-4">
+          <VoteCountsClient
+            spreadsheetId={CONFIG.votecountssheets.spreadsheetId}
+            sheet={config.voteSheet}
+            label={DISC_LABEL}
+          />
+        </div>
+      )}
 
       <div className="w-full max-w-[900px] border-b border-base-300 mb-6" />
       {/* RANK */}
