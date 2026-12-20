@@ -1,8 +1,4 @@
-
-"use client";
-
 import type { VoteCount } from "@/lib/parseVoteCounts";
-import { useState } from "react";
 
 type VoteCountsLayout = "horizontal" | "vertical";
 
@@ -92,7 +88,7 @@ function HorizontalTable({
   );
 }
 
-// 縦向き表示（既存形式）
+// 縦向き表示（次回以降のイベントでも利用可能）
 function VerticalTable({
   voteCounts,
   label,
@@ -124,7 +120,10 @@ function VerticalTable({
           </thead>
           <tbody>
             {chunk.map((item) => (
-              <tr key={item.group} className="border-b border-base-100 bg-base-200">
+              <tr
+                key={item.group}
+                className="border-b border-base-100 bg-base-200"
+              >
                 <td className="border-r border-base-100 py-0.5 text-center tabular-nums">
                   {item.group}
                 </td>
@@ -148,25 +147,19 @@ export default function VoteCountsTable({
   summary,
   layout = "horizontal",
 }: Props) {
-  const [open, setOpen] = useState(false);
-
   if (voteCounts.length === 0) return null;
 
   return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="rounded-md border border-base-300 bg-base-100 text-base-content"
-    >
-      <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold">
+    <div className="rounded-md border border-base-300 bg-base-100 text-base-content">
+      <p className="px-3 py-2 text-sm font-semibold">
         {summary}
-      </summary>
+      </p>
 
       {layout === "horizontal" ? (
         <HorizontalTable voteCounts={voteCounts} label={label} />
       ) : (
         <VerticalTable voteCounts={voteCounts} label={label} />
       )}
-    </details>
+    </div>
   );
 }

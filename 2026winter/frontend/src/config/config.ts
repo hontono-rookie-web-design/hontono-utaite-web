@@ -25,9 +25,11 @@ export const CONFIG = {
     finals: { name: "決勝" },
   },
 
-  // 人気投票の投票数（途中経過）。タブ名は voteformssheets の name（「予選」「決勝」）と共通
+  // 人気投票の投票数（途中経過）
   votecountssheets: {
     spreadsheetId: process.env.SPREADSHEET_ID_VOTECOUNTS!,
+    preliminaries: { name: "予選" },
+    finals: { name: "決勝" },
   },
 
   images: {
