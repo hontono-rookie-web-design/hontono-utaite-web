@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { kvDataAdapter } from "@vinext/cloudflare/cache/kv-data-adapter";
 import { createHash } from "node:crypto";
 import { patchCssModules } from "vite-css-modules";
 import path from "node:path";
@@ -12,11 +11,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [
     patchCssModules({ exportMode: "default" }),
-    vinext({
-      cache: {
-        data: kvDataAdapter(),
-      },
-    }),
+    vinext(),
     cloudflare({
       viteEnvironment: {
         name: "rsc",
@@ -31,10 +26,7 @@ export default defineConfig({
           .relative(__dirname, filename.replace(/\?.*$/, ""))
           .replaceAll("\\", "/");
 
-        return `_${name}_${createHash("sha256")
-          .update(relativePath)
-          .digest("hex")
-          .slice(0, 7)}`;
+        return `_${name}_${createHash("sha256").update(relativePath).digest("hex").slice(0, 7)}`;
       },
     },
   },

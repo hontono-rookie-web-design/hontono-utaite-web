@@ -31,16 +31,9 @@ export default defineConfig(({ mode }) => {
       // サーバー側で使用する環境変数をWorkerに渡す。
       env: {
         ASSETS: bindings.assets(),
-        VINEXT_KV_CACHE: bindings.kv({
-          id: "d01902f1bec04b228db5acfa46dc7217",
-        }),
         EVENT_PHASE: bindings.text(env.EVENT_PHASE || "before"),
-        SPREADSHEET_ID_VIDEOS: bindings.text(
-          env.SPREADSHEET_ID_VIDEOS || "",
-        ),
-        SPREADSHEET_ID_VOTEFORM: bindings.text(
-          env.SPREADSHEET_ID_VOTEFORM || "",
-        ),
+        SPREADSHEET_ID_VIDEOS: bindings.text(env.SPREADSHEET_ID_VIDEOS || ""),
+        SPREADSHEET_ID_VOTEFORM: bindings.text(env.SPREADSHEET_ID_VOTEFORM || ""),
       },
 
       // Workerのログおよびトレースを有効化
