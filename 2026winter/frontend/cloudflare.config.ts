@@ -1,3 +1,4 @@
+
 import { bindings, defineConfig, defineWorker } from "cf/config";
 import { loadEnv } from "vite";
 
@@ -8,7 +9,16 @@ export default defineConfig(({ mode }) => {
     "SPREADSHEET_ID_VIDEOS",
     "SPREADSHEET_ID_VOTEFORM",
     "SPREADSHEET_ID_VOTECOUNTS",
+    "VINEXT_KV_CACHE_ID",
   ]);
+
+  // KV名前空間IDが未設定の場合はデプロイを中断する。
+  const kvCacheId = env.VINEXT_KV_CACHE_ID?.trim();
+  if (!kvCacheId) {
+    throw new Error(
+      "VINEXT_KV_CACHE_ID is required. Set it in Cloudflare Build environment variables.",
+    );
+  }
 
   return {
     worker: defineWorker({
@@ -33,7 +43,7 @@ export default defineConfig(({ mode }) => {
       env: {
         ASSETS: bindings.assets(),
         VINEXT_KV_CACHE: bindings.kv({
-          id: "d01902f1bec04b228db5acfa46dc7217",
+          id: kvCacheId,
         }),
         EVENT_PHASE: bindings.text(env.EVENT_PHASE || "before"),
         SPREADSHEET_ID_VIDEOS: bindings.text(
