@@ -12,19 +12,16 @@ export const revalidate = 21600;
 type CountStage = {
   heading: string;
   sheet: string;
-  label: string;
 };
 
 const STAGES: CountStage[] = [
   {
-    heading: "予選",
+    heading: CONFIG.votecountssheets.preliminaries.name,
     sheet: CONFIG.votecountssheets.preliminaries.name,
-    label: "Disc",
   },
   {
-    heading: "決勝",
+    heading: CONFIG.votecountssheets.finals.name,
     sheet: CONFIG.votecountssheets.finals.name,
-    label: "Best",
   },
 ];
 
@@ -64,7 +61,6 @@ export default async function VoteCountsPage() {
 
               <VoteCountsTable
                 voteCounts={data.voteCounts}
-                label={stage.label}
                 summary={summary}
                 layout="horizontal"
               />

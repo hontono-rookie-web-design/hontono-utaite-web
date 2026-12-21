@@ -4,7 +4,6 @@ type VoteCountsLayout = "horizontal" | "vertical";
 
 type Props = {
   voteCounts: VoteCount[];
-  label: string;
   summary: string;
   layout?: VoteCountsLayout;
 };
@@ -32,10 +31,8 @@ function chunkByGroupRange(voteCounts: VoteCount[]) {
 // 横向き表示
 function HorizontalTable({
   voteCounts,
-  label,
 }: {
   voteCounts: VoteCount[];
-  label: string;
 }) {
   const chunks = chunkByGroupRange(voteCounts);
 
@@ -50,7 +47,7 @@ function HorizontalTable({
                   scope="row"
                   className="w-20 border border-base-100 px-2 py-2 text-left whitespace-nowrap"
                 >
-                  {label} No.
+                  グループ No.
                 </th>
                 {chunk.map((item) => (
                   <th
@@ -91,10 +88,8 @@ function HorizontalTable({
 // 縦向き表示（次回以降のイベントでも利用可能）
 function VerticalTable({
   voteCounts,
-  label,
 }: {
   voteCounts: VoteCount[];
-  label: string;
 }) {
   const chunks = chunkByGroupRange(voteCounts);
 
@@ -106,12 +101,12 @@ function VerticalTable({
           className="w-20 border-collapse text-xs md:w-24"
         >
           <caption className="mb-1 text-center font-semibold">
-            {label} {chunk[0].group}~{chunk[chunk.length - 1].group}
+            グループ {chunk[0].group}~{chunk[chunk.length - 1].group}
           </caption>
           <thead>
             <tr className="bg-base-300">
               <th className="border-r border-base-100 py-0.5 text-center font-medium">
-                {label} No.
+                グループ No.
               </th>
               <th className="py-0.5 text-center font-medium">
                 投票数
@@ -143,7 +138,6 @@ function VerticalTable({
 
 export default function VoteCountsTable({
   voteCounts,
-  label,
   summary,
   layout = "horizontal",
 }: Props) {
@@ -156,9 +150,9 @@ export default function VoteCountsTable({
       </p>
 
       {layout === "horizontal" ? (
-        <HorizontalTable voteCounts={voteCounts} label={label} />
+        <HorizontalTable voteCounts={voteCounts} />
       ) : (
-        <VerticalTable voteCounts={voteCounts} label={label} />
+        <VerticalTable voteCounts={voteCounts} />
       )}
     </div>
   );
