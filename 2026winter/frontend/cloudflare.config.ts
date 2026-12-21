@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
     "EVENT_PHASE",
     "SPREADSHEET_ID_VIDEOS",
     "SPREADSHEET_ID_VOTEFORM",
+    "SPREADSHEET_ID_VOTECOUNTS",
     "VINEXT_KV_CACHE_ID",
   ]);
 
@@ -51,6 +52,10 @@ export default defineConfig(({ mode }) => {
         SPREADSHEET_ID_VOTEFORM: bindings.text(
           env.SPREADSHEET_ID_VOTEFORM || "",
         ),
+        SPREADSHEET_ID_VOTECOUNTS: bindings.text(
+          env.SPREADSHEET_ID_VOTECOUNTS || "",
+        ),
+        VINEXT_KV_CACHE_ID: bindings.text(kvCacheId),
       },
 
       // Workerのログおよびトレースを有効化
