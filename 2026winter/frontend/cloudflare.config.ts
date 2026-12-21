@@ -55,6 +55,7 @@ export default defineConfig(({ mode }) => {
         SPREADSHEET_ID_VOTECOUNTS: bindings.text(
           env.SPREADSHEET_ID_VOTECOUNTS || "",
         ),
+        VINEXT_KV_CACHE_ID: bindings.text(kvCacheId),
       },
 
       // Workerのログおよびトレースを有効化
