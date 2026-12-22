@@ -1,4 +1,5 @@
 import { CONFIG } from "@/config/config";
+import { parseVoteCounts, type VoteCountsSheet } from "@/lib/parseVoteCounts";
 import { unstable_rethrow } from "next/navigation";
 
 type SheetRow = Record<string, unknown>;
@@ -27,14 +28,15 @@ function isDeleted(value: unknown): boolean {
 async function fetchSheetRows(
   spreadsheetId: string,
   label: string,
+  sheet: string | number = SHEET_INDEX,
 ): Promise<SheetRow[]> {
   if (!spreadsheetId) {
     throw new Error(`${label}: spreadsheet ID is not configured`);
   }
 
   try {
-    const url = `https://opensheet.elk.sh/${spreadsheetId}/${SHEET_INDEX}`;
-
+    // sheet はタブ番号（1始まり）またはタブ名
+    const url = `https://opensheet.elk.sh/${spreadsheetId}/${encodeURIComponent(String(sheet))}`;
     const response = await fetch(url);
 
     if (!response.ok) {
@@ -134,4 +136,28 @@ export async function fetchVotesSheet(
       voteEndsAt: asString(row.vote_ends_at).replace(/^'/, "") || undefined,
     }))
     .filter((item) => item.group > 0);
+}
+
+/**
+ * 人気投票のグループ別投票数を取得する。
+ * OpenSheetから指定されたタブを取得し、最新の集計結果を返す。
+ */
+export async function fetchVoteCountsSheet(
+  sheet: string,
+): Promise<VoteCountsSheet> {
+  const data = await fetchSheetRows(
+    CONFIG.votecountssheets.spreadsheetId,
+    "fetchVoteCountsSheet",
+    sheet,
+  );
+
+  const result = parseVoteCounts(data);
+
+  if (result.voteCounts.length === 0) {
+    throw new Error(
+      `fetchVoteCountsSheet: no vote counts found for ${sheet}`,
+    );
+  }
+
+  return result;
 }

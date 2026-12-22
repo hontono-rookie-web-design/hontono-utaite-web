@@ -25,6 +25,13 @@ export const CONFIG = {
     finals: { name: "決勝" },
   },
 
+  // 人気投票の投票数（途中経過）
+  votecountssheets: {
+    spreadsheetId: process.env.SPREADSHEET_ID_VOTECOUNTS!,
+    preliminaries: { name: "予選" },
+    finals: { name: "決勝" },
+  },
+
   images: {
     // トップのロゴ画像。現在は仮画像なので、本番画像は同名で上書きする（サイズが違う場合は width/height も変更）。
     logo: {
