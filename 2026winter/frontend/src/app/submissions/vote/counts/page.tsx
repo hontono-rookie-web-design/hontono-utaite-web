@@ -3,11 +3,8 @@ import VoteCountsTable from "@/components/vote/VoteCountsTable";
 import { fetchVoteCountsSheet } from "@/lib/fetchSheet";
 import { formatDate } from "@/lib/formatDate";
 
-// 投票ページのSSGには影響させず、投票数ページのみISRで更新する。
+// イベント終了後は全ページと同じくビルド時に生成する。
 export const dynamic = "force-static";
-
-// 集計データの更新頻度に合わせ、6時間ごとに再検証する。
-export const revalidate = 21600;
 
 type CountStage = {
   heading: string;
