@@ -3,9 +3,6 @@ name: 2026winter Fetch Videos
 
 on:
   workflow_dispatch:
-  schedule:
-    # GitHub Actionsの定期実行遅延への暫定対応
-    - cron: "0 */3 * * *"
 
 
 permissions:
