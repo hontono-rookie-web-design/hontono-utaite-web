@@ -21,14 +21,18 @@ test("実行結果をJSONファイルに保存する", async () => {
     mode: "mock",
     startedAt: "2026-12-25T00:00:00.000Z",
     finishedAt: "2026-12-25T00:00:01.000Z",
+    status: "completed",
     createdMylistCount: 1,
     registeredVideoCount: 2,
+    failedVideoCount: 0,
+    unprocessedVideoCount: 0,
     mylists: [
       {
         mylistId: "mock-1",
         name: "DEV12 Test",
         isPublic: false,
         registeredVideoIds: ["sm100", "sm200"],
+        failedVideos: [],
       },
     ],
   };

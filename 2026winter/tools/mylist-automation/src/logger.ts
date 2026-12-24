@@ -2,6 +2,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
+ * 登録に失敗した動画の情報
+ */
+export interface FailedVideo {
+  videoId: string;
+  reason: string;
+}
+
+/**
  * マイリスごとの実行結果
  */
 export interface MylistExecutionResult {
@@ -9,6 +17,7 @@ export interface MylistExecutionResult {
   name: string;
   isPublic: boolean;
   registeredVideoIds: string[];
+  failedVideos: FailedVideo[];
 }
 
 /**
@@ -18,8 +27,12 @@ export interface ExecutionReport {
   mode: "mock";
   startedAt: string;
   finishedAt: string;
+  status: "completed" | "partial" | "aborted";
   createdMylistCount: number;
   registeredVideoCount: number;
+  failedVideoCount: number;
+  unprocessedVideoCount: number;
+  fatalError?: string;
   mylists: MylistExecutionResult[];
 }
 

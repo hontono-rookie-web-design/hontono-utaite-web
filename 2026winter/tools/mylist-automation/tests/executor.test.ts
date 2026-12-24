@@ -58,10 +58,8 @@ test("マイリス作成計画を実行する", async () => {
   const mylists = client.getMylists();
 
   assert.equal(mylists.length, 2);
-
   assert.deepEqual(mylists[0].videoIds, ["sm100", "sm200"]);
   assert.deepEqual(mylists[1].videoIds, ["sm300"]);
-
   assert.ok(mylists.every((mylist) => !mylist.isPublic));
 });
 
@@ -73,17 +71,91 @@ test("マイリスごとの実行結果を返す", async () => {
     { videoId: "sm200", group: "A" },
   ]);
 
-  const results = await executeMylistPlans(
+  const execution = await executeMylistPlans(
     plans,
     client,
   );
 
-  assert.deepEqual(results, [
+  assert.deepEqual(execution.mylists, [
     {
       mylistId: "mock-1",
       name: "DEV12 Test - Group A",
       isPublic: false,
       registeredVideoIds: ["sm100", "sm200"],
+      failedVideos: [],
     },
   ]);
+
+  assert.equal(execution.fatalError, undefined);
+});
+
+test("動画登録に失敗しても次の動画の処理を続行する", async () => {
+  const client = new MockMylistClient(["sm200"]);
+
+  const plans = createMylistPlans([
+    { videoId: "sm100", group: "A" },
+    { videoId: "sm200", group: "A" },
+    { videoId: "sm300", group: "A" },
+  ]);
+
+  const execution = await executeMylistPlans(
+    plans,
+    client,
+  );
+
+  assert.deepEqual(
+    execution.mylists[0].registeredVideoIds,
+    ["sm100", "sm300"],
+  );
+
+  assert.deepEqual(
+    execution.mylists[0].failedVideos,
+    [
+      {
+        videoId: "sm200",
+        reason: "動画を登録できません。",
+      },
+    ],
+  );
+
+  assert.equal(execution.fatalError, undefined);
+});
+
+test("重大なエラーが発生した場合は処理を中断する", async () => {
+  class FailingClient extends MockMylistClient {
+    override async addVideo(
+      mylistId: string,
+      videoId: string,
+    ): Promise<void> {
+      if (videoId === "sm200") {
+        throw new Error("重大なエラー");
+      }
+
+      await super.addVideo(mylistId, videoId);
+    }
+  }
+
+  const client = new FailingClient();
+
+  const plans = createMylistPlans([
+    { videoId: "sm100", group: "A" },
+    { videoId: "sm200", group: "A" },
+    { videoId: "sm300", group: "A" },
+    { videoId: "sm400", group: "B" },
+  ]);
+
+  const execution = await executeMylistPlans(
+    plans,
+    client,
+  );
+
+  assert.equal(execution.fatalError, "重大なエラー");
+  assert.equal(execution.mylists.length, 1);
+
+  assert.deepEqual(
+    execution.mylists[0].registeredVideoIds,
+    ["sm100"],
+  );
+
+  assert.equal(client.getMylists().length, 1);
 });

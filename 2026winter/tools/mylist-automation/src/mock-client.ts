@@ -2,6 +2,7 @@ import type {
   CreatedMylist,
   MylistClient,
 } from "./client.js";
+import { VideoRegistrationError } from "./errors.js";
 
 interface MockMylist extends CreatedMylist {
   videoIds: string[];
@@ -12,7 +13,12 @@ interface MockMylist extends CreatedMylist {
  */
 export class MockMylistClient implements MylistClient {
   private readonly mylists = new Map<string, MockMylist>();
+  private readonly failedVideoIds: Set<string>;
   private nextId = 1;
+
+  constructor(failedVideoIds: string[] = []) {
+    this.failedVideoIds = new Set(failedVideoIds);
+  }
 
   async createMylist(
     name: string,
@@ -44,8 +50,16 @@ export class MockMylistClient implements MylistClient {
       throw new Error("マイリスが存在しません。");
     }
 
+    if (this.failedVideoIds.has(videoId)) {
+      throw new VideoRegistrationError(
+        "動画を登録できません。",
+      );
+    }
+
     if (mylist.videoIds.includes(videoId)) {
-      throw new Error("動画はすでに登録されています。");
+      throw new VideoRegistrationError(
+        "動画はすでに登録されています。",
+      );
     }
 
     mylist.videoIds.push(videoId);

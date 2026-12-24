@@ -55,7 +55,12 @@ async function main(): Promise<void> {
     const startedAt = new Date().toISOString();
     const client = new MockMylistClient();
 
-    const results = await executeMylistPlans(plans, client);
+    const execution = await executeMylistPlans(
+      plans,
+      client,
+    );
+
+    const results = execution.mylists;
 
     const registeredVideos = results.reduce(
       (total, result) =>
@@ -63,23 +68,49 @@ async function main(): Promise<void> {
       0,
     );
 
+    const failedVideos = results.reduce(
+      (total, result) =>
+        total + result.failedVideos.length,
+      0,
+    );
+
+    const unprocessedVideos =
+      uniqueVideos.length -
+      registeredVideos -
+      failedVideos;
+
     const report: ExecutionReport = {
       mode: "mock",
       startedAt,
       finishedAt: new Date().toISOString(),
+      status:
+        execution.fatalError !== undefined
+          ? "aborted"
+          : failedVideos > 0
+            ? "partial"
+            : "completed",
       createdMylistCount: results.length,
       registeredVideoCount: registeredVideos,
+      failedVideoCount: failedVideos,
+      unprocessedVideoCount: unprocessedVideos,
+      fatalError: execution.fatalError,
       mylists: results,
     };
 
     const logPath = await saveExecutionReport(report);
 
     console.log("\n--------------------");
-    console.log("モック実行が完了しました。");
+    console.log(`実行結果: ${report.status}`);
     console.log(`作成したマイリス数: ${results.length}件`);
-    console.log(`登録した動画数: ${registeredVideos}件`);
+    console.log(`登録成功: ${registeredVideos}件`);
+    console.log(`登録失敗: ${failedVideos}件`);
+    console.log(`未処理: ${unprocessedVideos}件`);
     console.log(`実行ログ: ${logPath}`);
     console.log("実際のマイリスは作成されていません。");
+
+    if (report.status !== "completed") {
+      process.exitCode = 1;
+    }
 
     return;
   }
