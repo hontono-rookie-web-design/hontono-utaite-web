@@ -10,5 +10,9 @@
   {
     "videoId": "sm34567890",
     "group": "B"
+  },
+  {
+    "videoId": "sm12345678",
+    "group": "A"
   }
 ]

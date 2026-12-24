@@ -46,3 +46,21 @@ export async function loadVideos(filePath: string): Promise<Video[]> {
     };
   });
 }
+
+/**
+ * 同一グループ内の重複動画を除外する。
+ */
+export function removeDuplicateVideos(videos: Video[]): Video[] {
+  const seen = new Set<string>();
+
+  return videos.filter((video) => {
+    const key = JSON.stringify([video.group, video.videoId]);
+
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
+}

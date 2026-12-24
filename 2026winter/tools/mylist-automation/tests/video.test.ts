@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isValidVideoId, loadVideos } from "../src/videos.js";
-
+import {
+  isValidVideoId,
+  loadVideos,
+  removeDuplicateVideos,
+} from "../src/videos.js";
 /**
  * 動画IDの形式検証
  */
@@ -26,7 +29,7 @@ test("無効な動画IDを拒否する", () => {
 test("JSONファイルから動画情報を読み込む", async () => {
   const videos = await loadVideos("data/videos.example.json");
 
-  assert.equal(videos.length, 3);
+  assert.equal(videos.length, 4);
 
   assert.deepEqual(videos[0], {
     videoId: "sm12345678",
@@ -38,4 +41,22 @@ test("存在しないファイルの読み込みに失敗する", async () => {
   await assert.rejects(
     loadVideos("data/nonexistent.json"),
   );
+});
+
+test("同一グループ内の重複動画を除外する", () => {
+  const videos = [
+    { videoId: "sm12345678", group: "A" },
+    { videoId: "sm12345678", group: "A" },
+  ];
+
+  assert.equal(removeDuplicateVideos(videos).length, 1);
+});
+
+test("異なるグループの同一動画は保持する", () => {
+  const videos = [
+    { videoId: "sm12345678", group: "A" },
+    { videoId: "sm12345678", group: "B" },
+  ];
+
+  assert.equal(removeDuplicateVideos(videos).length, 2);
 });
