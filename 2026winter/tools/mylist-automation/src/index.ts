@@ -7,6 +7,10 @@ import {
   saveExecutionReport,
   type ExecutionReport,
 } from "./logger.js";
+import {
+  saveCheckpoint,
+  type ExecutionCheckpoint,
+} from "./checkpoint.js";
 
 /**
  * マイリス作成自動化ツールのエントリーポイント
@@ -55,9 +59,29 @@ async function main(): Promise<void> {
     const startedAt = new Date().toISOString();
     const client = new MockMylistClient();
 
+    const checkpoint: ExecutionCheckpoint = {
+      version: 1,
+      mode: "mock",
+      startedAt,
+      updatedAt: startedAt,
+      status: "running",
+      plans,
+      mylists: [],
+    };
+
+    const checkpointPath = await saveCheckpoint(checkpoint);
+
+    console.log(`チェックポイント: ${checkpointPath}`);
+
     const execution = await executeMylistPlans(
       plans,
       client,
+      async (results) => {
+        checkpoint.updatedAt = new Date().toISOString();
+        checkpoint.mylists = results;
+
+        await saveCheckpoint(checkpoint);
+      },
     );
 
     const results = execution.mylists;
@@ -97,7 +121,14 @@ async function main(): Promise<void> {
       mylists: results,
     };
 
+    checkpoint.status = report.status;
+    checkpoint.updatedAt = report.finishedAt;
+    checkpoint.mylists = results;
+    checkpoint.fatalError = execution.fatalError;
+
     const logPath = await saveExecutionReport(report);
+
+    await saveCheckpoint(checkpoint);
 
     console.log("\n--------------------");
     console.log(`実行結果: ${report.status}`);
@@ -106,6 +137,7 @@ async function main(): Promise<void> {
     console.log(`登録失敗: ${failedVideos}件`);
     console.log(`未処理: ${unprocessedVideos}件`);
     console.log(`実行ログ: ${logPath}`);
+    console.log(`チェックポイント: ${checkpointPath}`);
     console.log("実際のマイリスは作成されていません。");
 
     if (report.status !== "completed") {

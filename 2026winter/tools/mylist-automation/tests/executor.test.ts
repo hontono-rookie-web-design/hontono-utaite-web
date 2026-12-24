@@ -159,3 +159,59 @@ test("重大なエラーが発生した場合は処理を中断する", async ()
 
   assert.equal(client.getMylists().length, 1);
 });
+
+test("処理ごとに進捗を通知する", async () => {
+  const client = new MockMylistClient();
+
+  const plans = createMylistPlans([
+    { videoId: "sm100", group: "A" },
+    { videoId: "sm200", group: "A" },
+  ]);
+
+  const progress: number[] = [];
+
+  await executeMylistPlans(
+    plans,
+    client,
+    async (results) => {
+      progress.push(
+        results.reduce(
+          (total, result) =>
+            total + result.registeredVideoIds.length,
+          0,
+        ),
+      );
+    },
+  );
+
+  assert.deepEqual(progress, [0, 1, 2]);
+});
+
+test("進捗の保存に失敗した場合は処理を中断する", async () => {
+  const client = new MockMylistClient();
+
+  const plans = createMylistPlans([
+    { videoId: "sm100", group: "A" },
+    { videoId: "sm200", group: "A" },
+  ]);
+
+  const execution = await executeMylistPlans(
+    plans,
+    client,
+    async () => {
+      throw new Error("進捗を保存できません。");
+    },
+  );
+
+  assert.equal(
+    execution.fatalError,
+    "進捗を保存できません。",
+  );
+
+  assert.equal(execution.mylists.length, 1);
+
+  assert.deepEqual(
+    execution.mylists[0].registeredVideoIds,
+    [],
+  );
+});
