@@ -1,15 +1,28 @@
 import { loadVideos, removeDuplicateVideos } from "./videos.js";
 import { createMylistPlans } from "./grouping.js";
+import { parseConfig } from "./config.js";
 
 /**
  * マイリス作成自動化ツールのエントリーポイント
  */
 async function main(): Promise<void> {
-  console.log("マイリス作成自動化ツールを起動しました。");
+  const config = parseConfig();
 
-  const videos = await loadVideos("data/videos.example.json");
+  console.log("マイリス作成自動化ツールを起動しました。");
+  console.log("実行モード: ドライラン");
+  console.log(`入力ファイル: ${config.inputPath}`);
+  console.log(`マイリス名の接頭辞: ${config.namePrefix}`);
+  console.log(
+    `マイリスごとの動画数上限: ${config.maxVideosPerMylist}件`,
+  );
+
+  const videos = await loadVideos(config.inputPath);
   const uniqueVideos = removeDuplicateVideos(videos);
-  const plans = createMylistPlans(videos);
+
+  const plans = createMylistPlans(videos, {
+    namePrefix: config.namePrefix,
+    maxVideosPerMylist: config.maxVideosPerMylist,
+  });
 
   console.log(`読み込んだ動画数: ${videos.length}件`);
   console.log(`重複動画数: ${videos.length - uniqueVideos.length}件`);
@@ -27,6 +40,9 @@ async function main(): Promise<void> {
       console.log(`- ${videoId}`);
     }
   }
+
+  console.log("\nドライランが完了しました。");
+  console.log("実際のマイリスは作成されていません。");
 }
 
 main().catch((error: unknown) => {
