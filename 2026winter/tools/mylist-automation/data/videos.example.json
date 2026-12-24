@@ -1,0 +1,18 @@
+[
+  {
+    "videoId": "sm12345678",
+    "group": "A"
+  },
+  {
+    "videoId": "sm23456789",
+    "group": "A"
+  },
+  {
+    "videoId": "sm34567890",
+    "group": "B"
+  },
+  {
+    "videoId": "sm12345678",
+    "group": "A"
+  }
+]
