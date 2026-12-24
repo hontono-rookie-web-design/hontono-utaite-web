@@ -1,6 +1,8 @@
 import { loadVideos, removeDuplicateVideos } from "./videos.js";
 import { createMylistPlans } from "./grouping.js";
 import { parseConfig } from "./config.js";
+import { MockMylistClient } from "./mock-client.js";
+import { executeMylistPlans } from "./executor.js";
 
 /**
  * マイリス作成自動化ツールのエントリーポイント
@@ -9,7 +11,9 @@ async function main(): Promise<void> {
   const config = parseConfig();
 
   console.log("マイリス作成自動化ツールを起動しました。");
-  console.log("実行モード: ドライラン");
+  console.log(
+    `実行モード: ${config.mock ? "モック" : "ドライラン"}`,
+  );
   console.log(`入力ファイル: ${config.inputPath}`);
   console.log(`マイリス名の接頭辞: ${config.namePrefix}`);
   console.log(
@@ -39,6 +43,28 @@ async function main(): Promise<void> {
     for (const videoId of plan.videoIds) {
       console.log(`- ${videoId}`);
     }
+  }
+
+  if (config.mock) {
+    console.log("\nモック実行を開始します。");
+
+    const client = new MockMylistClient();
+
+    await executeMylistPlans(plans, client);
+
+    const mylists = client.getMylists();
+    const registeredVideos = mylists.reduce(
+      (total, mylist) => total + mylist.videoIds.length,
+      0,
+    );
+
+    console.log("\n--------------------");
+    console.log("モック実行が完了しました。");
+    console.log(`作成したマイリス数: ${mylists.length}件`);
+    console.log(`登録した動画数: ${registeredVideos}件`);
+    console.log("実際のマイリスは作成されていません。");
+
+    return;
   }
 
   console.log("\nドライランが完了しました。");

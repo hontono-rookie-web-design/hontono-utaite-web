@@ -7,6 +7,7 @@ test("デフォルトの実行設定を取得する", () => {
     inputPath: "data/videos.example.json",
     namePrefix: "DEV12 Test",
     maxVideosPerMylist: 100,
+    mock: false,
   });
 });
 
@@ -24,6 +25,7 @@ test("コマンドライン引数から実行設定を取得する", () => {
     inputPath: "data/custom.json",
     namePrefix: "Festival",
     maxVideosPerMylist: 50,
+    mock: false,
   });
 });
 
@@ -43,4 +45,24 @@ test("空の入力ファイル名を拒否する", () => {
 
 test("未定義のオプションを拒否する", () => {
   assert.throws(() => parseConfig(["--unknown"]));
+});
+
+test("モック実行モードを有効にする", () => {
+  const config = parseConfig(["--mock"]);
+
+  assert.equal(config.mock, true);
+});
+
+test("モック実行と他のオプションを併用できる", () => {
+  const config = parseConfig([
+    "--mock",
+    "--prefix",
+    "Festival",
+    "--limit",
+    "2",
+  ]);
+
+  assert.equal(config.mock, true);
+  assert.equal(config.namePrefix, "Festival");
+  assert.equal(config.maxVideosPerMylist, 2);
 });

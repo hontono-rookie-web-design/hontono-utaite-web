@@ -7,6 +7,7 @@ export interface Config {
   inputPath: string;
   namePrefix: string;
   maxVideosPerMylist: number;
+  mock: boolean;
 }
 
 /**
@@ -29,6 +30,10 @@ export function parseConfig(
       limit: {
         type: "string",
         default: "100",
+      },
+      mock: {
+        type: "boolean",
+        default: false,
       },
     },
     strict: true,
@@ -55,5 +60,6 @@ export function parseConfig(
     inputPath: values.input,
     namePrefix: values.prefix.trim(),
     maxVideosPerMylist: maxVideos,
+    mock: values.mock,
   };
 }
