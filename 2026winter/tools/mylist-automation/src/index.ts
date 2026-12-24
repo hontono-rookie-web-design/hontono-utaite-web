@@ -3,6 +3,10 @@ import { createMylistPlans } from "./grouping.js";
 import { parseConfig } from "./config.js";
 import { MockMylistClient } from "./mock-client.js";
 import { executeMylistPlans } from "./executor.js";
+import {
+  saveExecutionReport,
+  type ExecutionReport,
+} from "./logger.js";
 
 /**
  * マイリス作成自動化ツールのエントリーポイント
@@ -48,20 +52,33 @@ async function main(): Promise<void> {
   if (config.mock) {
     console.log("\nモック実行を開始します。");
 
+    const startedAt = new Date().toISOString();
     const client = new MockMylistClient();
 
-    await executeMylistPlans(plans, client);
+    const results = await executeMylistPlans(plans, client);
 
-    const mylists = client.getMylists();
-    const registeredVideos = mylists.reduce(
-      (total, mylist) => total + mylist.videoIds.length,
+    const registeredVideos = results.reduce(
+      (total, result) =>
+        total + result.registeredVideoIds.length,
       0,
     );
 
+    const report: ExecutionReport = {
+      mode: "mock",
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      createdMylistCount: results.length,
+      registeredVideoCount: registeredVideos,
+      mylists: results,
+    };
+
+    const logPath = await saveExecutionReport(report);
+
     console.log("\n--------------------");
     console.log("モック実行が完了しました。");
-    console.log(`作成したマイリス数: ${mylists.length}件`);
+    console.log(`作成したマイリス数: ${results.length}件`);
     console.log(`登録した動画数: ${registeredVideos}件`);
+    console.log(`実行ログ: ${logPath}`);
     console.log("実際のマイリスは作成されていません。");
 
     return;

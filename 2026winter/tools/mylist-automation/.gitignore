@@ -1,0 +1,10 @@
+# Browser profiles and authentication data
+/secrets/
+/.playwright/
+
+# Local test data
+/data/videos.local.json
+
+# Generated files
+/dist/
+/logs/

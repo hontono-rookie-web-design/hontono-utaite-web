@@ -64,3 +64,26 @@ test("マイリス作成計画を実行する", async () => {
 
   assert.ok(mylists.every((mylist) => !mylist.isPublic));
 });
+
+test("マイリスごとの実行結果を返す", async () => {
+  const client = new MockMylistClient();
+
+  const plans = createMylistPlans([
+    { videoId: "sm100", group: "A" },
+    { videoId: "sm200", group: "A" },
+  ]);
+
+  const results = await executeMylistPlans(
+    plans,
+    client,
+  );
+
+  assert.deepEqual(results, [
+    {
+      mylistId: "mock-1",
+      name: "DEV12 Test - Group A",
+      isPublic: false,
+      registeredVideoIds: ["sm100", "sm200"],
+    },
+  ]);
+});
