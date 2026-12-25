@@ -9,12 +9,16 @@ import {
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 
+import styles from "./EditorDemo.module.css";
+
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
-import styles from "./EditorDemo.module.css";
+// FE5 PoC: Demo permission only.
+// This is not real authentication.
+const SESSION_KEY = "fe5-demo-editor";
 
-// FE5 PoC: Disable media-related blocks.
+// Disable media-related blocks.
 const {
   image: _image,
   video: _video,
@@ -23,13 +27,11 @@ const {
   ...textBlockSpecs
 } = defaultBlockSpecs;
 
-// Prevent ESLint from reporting unused destructured variables.
 void _image;
 void _video;
 void _audio;
 void _file;
 
-// Create a schema containing only supported blocks.
 const schema = BlockNoteSchema.create({
   blockSpecs: textBlockSpecs,
 });
@@ -73,31 +75,53 @@ const initialContent: (typeof schema.PartialBlock)[] = [
 export default function EditorDemo() {
   const [editing, setEditing] = useState(false);
 
-  // Initialize the editor with the custom schema.
+  // Restore demo permission when the page loads.
+  // EditorDemo is loaded client-side via dynamic import.
+  const [canEdit, setCanEdit] = useState(() => {
+    if (typeof window === "undefined") {
+      return false;
+    }
+
+    return sessionStorage.getItem(SESSION_KEY) === "true";
+  });
+
   const editor = useCreateBlockNote({
     schema,
     initialContent,
   });
 
-  // Store the last saved version in memory.
-  // Changes are not persisted to a database or localStorage.
+  // Keep the last saved version in memory.
   const savedContent = useRef<EditorBlock[]>(
     structuredClone(editor.document),
   );
 
+  function restoreSavedContent() {
+    editor.replaceBlocks(
+      editor.document,
+      structuredClone(savedContent.current),
+    );
+  }
+
   function handleSave() {
-    // Save a snapshot of the current document.
+    if (!canEdit) return;
+
     savedContent.current = structuredClone(editor.document);
     setEditing(false);
   }
 
   function handleCancel() {
-    // Restore the last saved document.
-    editor.replaceBlocks(
-      editor.document,
-      structuredClone(savedContent.current),
-    );
+    restoreSavedContent();
     setEditing(false);
+  }
+
+  function handleLogout() {
+    // Discard any unsaved changes.
+    restoreSavedContent();
+
+    sessionStorage.removeItem(SESSION_KEY);
+
+    setEditing(false);
+    setCanEdit(false);
   }
 
   return (
@@ -107,47 +131,63 @@ export default function EditorDemo() {
           <h1 className="text-2xl font-bold">
             FE5 Editor Demo
           </h1>
+
           <p className="mt-1 text-sm opacity-70">
             WordPress風ブロックエディタの試作
           </p>
         </div>
 
-        <div className="flex gap-2">
-          {editing ? (
-            <>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={handleCancel}
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleSave}
-              >
-                保存
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setEditing(true)}
-            >
-              編集
-            </button>
-          )}
-        </div>
+        {canEdit && (
+          <div className="flex gap-2">
+            {editing ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={handleCancel}
+                >
+                  キャンセル
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleSave}
+                >
+                  保存
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={handleLogout}
+                >
+                  ログアウト
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setEditing(true)}
+                >
+                  編集
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className={`${styles.editorWrapper} rounded-xl border border-base-300 bg-base-100 p-4 sm:p-6`}>
-      <BlockNoteView
+      <div
+        className={`${styles.editorWrapper} rounded-xl border border-base-300 bg-base-100 p-4 sm:p-6`}
+      >
+        <BlockNoteView
           editor={editor}
-          editable={editing}
+          editable={editing && canEdit}
           theme="light"
-      />
+        />
       </div>
 
       <p className="mt-4 text-sm opacity-60">
