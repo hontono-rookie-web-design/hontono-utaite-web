@@ -122,3 +122,20 @@ test("counts only newly missing active videos", async () => {
   assert.equal(plan.deletions.length, 1);
   assert.deepEqual(plan.deletions[0].params, ["sm005", "ルーキー"]);
 });
+
+test("deletion SQL only targets active videos", async () => {
+  const existing = ["sm001", "sm002", "sm003", "sm004", "sm005"];
+
+  const plan = await buildVideoSyncPlan(mockDatabase(existing), payload(existing.slice(0, 4)), {
+    fetchComplete: true,
+  });
+
+  assert.equal(plan.deletions.length, 1);
+
+  const statement = plan.deletions[0];
+
+  assert.match(statement.sql, /AND deleted = 0/);
+  assert.match(statement.sql, /AND status = \?/);
+
+  assert.deepEqual(statement.params, ["sm005", "ルーキー"]);
+});

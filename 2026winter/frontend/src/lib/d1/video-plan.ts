@@ -63,6 +63,7 @@ export async function buildVideoSyncPlan(
         SET deleted = 1
         WHERE video_id = ?
           AND status = ?
+          AND deleted = 0
       `.trim(),
     params: [videoId, payload.status],
   }));
