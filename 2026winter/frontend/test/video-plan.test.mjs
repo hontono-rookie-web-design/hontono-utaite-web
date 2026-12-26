@@ -3,9 +3,28 @@ import test from "node:test";
 
 import { buildVideoSyncPlan } from "../src/lib/d1/video-plan.ts";
 
-function mockDatabase(ids) {
+// Mock D1 database supporting revision and video queries.
+function mockDatabase(ids, revision = 0) {
   return {
     prepare(sql) {
+      // Synchronization revision query.
+      if (sql.includes("FROM video_sync_state")) {
+        return {
+          bind(status) {
+            assert.equal(status, "ルーキー");
+
+            return {
+              async all() {
+                return {
+                  results: revision === null ? [] : [{ revision }],
+                };
+              },
+            };
+          },
+        };
+      }
+
+      // Existing videos query.
       assert.match(sql, /^SELECT video_id, deleted/);
 
       return {
@@ -27,6 +46,7 @@ function mockDatabase(ids) {
   };
 }
 
+// Build a valid synchronization payload.
 function payload(ids) {
   return {
     status: "ルーキー",
@@ -37,6 +57,10 @@ function payload(ids) {
     })),
   };
 }
+
+// ------------------------------------------------------------
+// Basic synchronization planning
+// ------------------------------------------------------------
 
 test("creates a plan without deletions", async () => {
   const plan = await buildVideoSyncPlan(
@@ -89,6 +113,10 @@ test("supports an empty database", async () => {
   assert.equal(plan.missingCount, 0);
 });
 
+// ------------------------------------------------------------
+// Deletion consistency
+// ------------------------------------------------------------
+
 test("does not delete previously deleted videos again", async () => {
   const plan = await buildVideoSyncPlan(
     mockDatabase([
@@ -120,6 +148,7 @@ test("counts only newly missing active videos", async () => {
 
   assert.equal(plan.missingCount, 1);
   assert.equal(plan.deletions.length, 1);
+
   assert.deepEqual(plan.deletions[0].params, ["sm005", "ルーキー"]);
 });
 
@@ -138,4 +167,30 @@ test("deletion SQL only targets active videos", async () => {
   assert.match(statement.sql, /AND status = \?/);
 
   assert.deepEqual(statement.params, ["sm005", "ルーキー"]);
+});
+
+// ------------------------------------------------------------
+// Synchronization revision tracking
+// ------------------------------------------------------------
+
+test("includes the current revision in the plan", async () => {
+  const plan = await buildVideoSyncPlan(mockDatabase(["sm001"], 5), payload(["sm001"]), {
+    fetchComplete: true,
+  });
+
+  assert.equal(plan.expectedRevision, 5);
+});
+
+test("rejects missing synchronization state", async () => {
+  await assert.rejects(
+    buildVideoSyncPlan(mockDatabase(["sm001"], null), payload(["sm001"]), { fetchComplete: true }),
+    /Synchronization state not initialized/,
+  );
+});
+
+test("rejects invalid synchronization revisions", async () => {
+  await assert.rejects(
+    buildVideoSyncPlan(mockDatabase(["sm001"], -1), payload(["sm001"]), { fetchComplete: true }),
+    /Invalid synchronization revision/,
+  );
 });
