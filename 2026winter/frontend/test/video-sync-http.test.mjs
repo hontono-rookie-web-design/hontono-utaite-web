@@ -60,3 +60,50 @@ test("prevents caching of authentication responses", async () => {
 
   assert.equal(response.headers.get("Cache-Control"), "no-store");
 });
+
+test("rejects an unauthorized request with a JSON body", async () => {
+  const response = await handleVideoSyncHttpRequest(
+    new Request("https://example.test/api/internal/video-sync", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        status: "ルーキー",
+        videos: [],
+      }),
+    }),
+    secret,
+  );
+
+  assert.equal(response.status, 401);
+});
+
+test("rejects unauthorized PUT requests", async () => {
+  const response = await handleVideoSyncHttpRequest(request("PUT", null), secret);
+
+  assert.equal(response.status, 401);
+});
+
+test("rejects authorized DELETE requests", async () => {
+  const response = await handleVideoSyncHttpRequest(request("DELETE"), secret);
+
+  assert.equal(response.status, 405);
+});
+
+test("does not expose secrets in error responses", async () => {
+  const response = await handleVideoSyncHttpRequest(request("POST", wrongSecret), secret);
+
+  const body = await response.text();
+
+  assert.equal(response.status, 401);
+  assert.equal(body.includes(secret), false);
+  assert.equal(body.includes(wrongSecret), false);
+});
+
+test("disables caching for authorized POST responses", async () => {
+  const response = await handleVideoSyncHttpRequest(request(), secret);
+
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+});
