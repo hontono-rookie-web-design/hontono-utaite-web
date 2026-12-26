@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { executeVideoSyncPlan } from "../src/lib/d1/video-executor.ts";
+import { MAX_SYNC_STATEMENTS } from "../src/lib/d1/video-execution-limits.ts";
 
 function createPlan(overrides = {}) {
   return {
@@ -139,4 +140,26 @@ test("reports the number of deletion statements", async () => {
 
   assert.equal(result.deletionCount, 1);
   assert.equal(result.statementCount, 4);
+});
+
+test("rejects oversized batches before database access", async () => {
+  const { database, calls } = createMockDatabase();
+
+  const excessiveUpserts = Array.from({ length: MAX_SYNC_STATEMENTS }, (_, index) => ({
+    sql: "INSERT INTO videos (video_id) VALUES (?)",
+    params: [`sm${index}`],
+  }));
+
+  await assert.rejects(
+    executeVideoSyncPlan(
+      database,
+      createPlan({
+        upserts: excessiveUpserts,
+      }),
+    ),
+    /Invalid synchronization batch size/,
+  );
+
+  assert.equal(calls.prepared.length, 0);
+  assert.equal(calls.batches.length, 0);
 });

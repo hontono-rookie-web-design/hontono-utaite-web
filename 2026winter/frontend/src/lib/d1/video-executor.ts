@@ -11,6 +11,7 @@
 import type { VideoSyncPlan } from "./video-plan.ts";
 import type { D1Statement } from "./video-sql.ts";
 import { buildVideoExecutionStatements } from "./video-execution.ts";
+import { validateVideoExecutionLimits } from "./video-execution-limits.ts";
 
 interface PreparedStatement {
   bind(...values: D1Statement["params"]): PreparedStatement;
@@ -34,6 +35,9 @@ export async function executeVideoSyncPlan(
 ): Promise<VideoExecutionResult> {
   // Construct the guarded, ordered statement list.
   const statements = buildVideoExecutionStatements(plan);
+
+  // Reject oversized or invalid batches before database access.
+  validateVideoExecutionLimits(statements);
 
   // Prepare every statement before executing anything.
   const prepared = statements.map((statement) =>
