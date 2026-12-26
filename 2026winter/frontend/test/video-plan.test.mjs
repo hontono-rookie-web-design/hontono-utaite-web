@@ -6,7 +6,7 @@ import { buildVideoSyncPlan } from "../src/lib/d1/video-plan.ts";
 function mockDatabase(ids) {
   return {
     prepare(sql) {
-      assert.match(sql, /^SELECT video_id/);
+      assert.match(sql, /^SELECT video_id, deleted/);
 
       return {
         bind(status) {
@@ -15,9 +15,9 @@ function mockDatabase(ids) {
           return {
             async all() {
               return {
-                results: ids.map((video_id) => ({
-                  video_id,
-                })),
+                results: ids.map((item) =>
+                  typeof item === "string" ? { video_id: item, deleted: 0 } : item,
+                ),
               };
             },
           };
@@ -87,4 +87,38 @@ test("supports an empty database", async () => {
 
   assert.equal(plan.upserts.length, 1);
   assert.equal(plan.missingCount, 0);
+});
+
+test("does not delete previously deleted videos again", async () => {
+  const plan = await buildVideoSyncPlan(
+    mockDatabase([
+      { video_id: "sm001", deleted: 0 },
+      { video_id: "sm002", deleted: 1 },
+    ]),
+    payload(["sm001"]),
+    { fetchComplete: true },
+  );
+
+  assert.equal(plan.missingCount, 0);
+  assert.equal(plan.deletions.length, 0);
+});
+
+test("counts only newly missing active videos", async () => {
+  const plan = await buildVideoSyncPlan(
+    mockDatabase([
+      { video_id: "sm001", deleted: 0 },
+      { video_id: "sm002", deleted: 0 },
+      { video_id: "sm003", deleted: 0 },
+      { video_id: "sm004", deleted: 0 },
+      { video_id: "sm005", deleted: 0 },
+      { video_id: "sm006", deleted: 1 },
+      { video_id: "sm007", deleted: 1 },
+    ]),
+    payload(["sm001", "sm002", "sm003", "sm004"]),
+    { fetchComplete: true },
+  );
+
+  assert.equal(plan.missingCount, 1);
+  assert.equal(plan.deletions.length, 1);
+  assert.deepEqual(plan.deletions[0].params, ["sm005", "ルーキー"]);
 });

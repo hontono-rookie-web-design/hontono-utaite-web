@@ -21,6 +21,7 @@ interface D1ReadDatabase {
 
 interface ExistingVideo {
   video_id: string;
+  deleted: number;
 }
 
 export interface VideoSyncPlan {
@@ -39,11 +40,14 @@ export async function buildVideoSyncPlan(
   const payload = validateVideoSyncPayload(input);
 
   const existing = await database
-    .prepare("SELECT video_id FROM videos WHERE status = ?")
+    .prepare("SELECT video_id, deleted FROM videos WHERE status = ?")
     .bind(payload.status)
     .all<ExistingVideo>();
 
-  const existingIds = existing.results.map((video) => video.video_id);
+  // Only active videos should count toward new deletions.
+  const existingIds = existing.results
+    .filter((video) => video.deleted === 0)
+    .map((video) => video.video_id);
 
   const fetchedIds = payload.videos.map((video) => video.video_id);
 
