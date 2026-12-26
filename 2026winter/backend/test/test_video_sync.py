@@ -3,7 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from lib.video_sync import build_video_upserts
+from lib.video_sync import (
+    build_video_upserts,
+    build_scoped_deletion,
+    validate_sync_safety,
+)
 
 MIGRATION_PATH = (
     Path(__file__).resolve().parent.parent / "migrations" / "0001_create_videos.sql"
@@ -97,3 +101,89 @@ def test_missing_title():
                 {"video_id": "sm001"},
             ]
         )
+
+
+def test_scoped_deletion():
+    with sqlite3.connect(":memory:") as db:
+        db.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
+
+        db.executemany(
+            """
+            INSERT INTO videos (video_id, title, status)
+            VALUES (?, ?, ?)
+            """,
+            [
+                ("sm001", "Video A", "ルーキー"),
+                ("sm002", "Video B", "ルーキー"),
+                ("sm003", "Video C", "その他"),
+            ],
+        )
+
+        statement = build_scoped_deletion(
+            status="ルーキー",
+            fetched_ids=["sm001"],
+        )
+
+        db.execute(statement["sql"], statement["params"])
+
+        result = db.execute(
+            "SELECT video_id, deleted FROM videos ORDER BY video_id"
+        ).fetchall()
+
+        assert result == [
+            ("sm001", 0),
+            ("sm002", 1),
+            ("sm003", 0),
+        ]
+
+
+def test_scoped_deletion_rejects_empty_fetch():
+    with pytest.raises(ValueError, match="empty fetch"):
+        build_scoped_deletion("ルーキー", [])
+
+
+def test_scoped_deletion_rejects_invalid_status():
+    with pytest.raises(ValueError, match="status is required"):
+        build_scoped_deletion("", ["sm001"])
+
+
+def test_scoped_deletion_rejects_duplicate_ids():
+    with pytest.raises(ValueError, match="Duplicate video_id"):
+        build_scoped_deletion(
+            "ルーキー",
+            ["sm001", "sm001"],
+        )
+
+
+def test_safe_sync_validation():
+    validate_sync_safety(
+        fetched_ids=["sm001", "sm002", "sm003"],
+        existing_ids=["sm001", "sm002", "sm003"],
+        fetch_complete=True,
+    )
+
+
+def test_incomplete_fetch_rejected():
+    with pytest.raises(ValueError, match="incomplete"):
+        validate_sync_safety(
+            fetched_ids=["sm001"],
+            existing_ids=["sm001", "sm002"],
+            fetch_complete=False,
+        )
+
+
+def test_large_deletion_rejected():
+    with pytest.raises(ValueError, match="Too many missing videos"):
+        validate_sync_safety(
+            fetched_ids=["sm001"],
+            existing_ids=["sm001", "sm002", "sm003", "sm004", "sm005"],
+            fetch_complete=True,
+        )
+
+
+def test_small_deletion_allowed():
+    validate_sync_safety(
+        fetched_ids=["sm001", "sm002", "sm003", "sm004"],
+        existing_ids=["sm001", "sm002", "sm003", "sm004", "sm005"],
+        fetch_complete=True,
+    )

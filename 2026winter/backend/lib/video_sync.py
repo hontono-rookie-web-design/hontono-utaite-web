@@ -68,3 +68,82 @@ def build_video_upserts(videos: list[dict]) -> list[dict]:
         )
 
     return statements
+
+
+def build_scoped_deletion(
+    status: str,
+    fetched_ids: list[str],
+) -> dict:
+    """Prepare a scoped deletion statement without executing it.
+
+    Empty results are rejected to avoid accidental mass deletion.
+    """
+    if not status or not status.strip():
+        raise ValueError("status is required")
+
+    if not fetched_ids:
+        raise ValueError("Cannot delete based on empty fetch results")
+
+    if any(
+        not isinstance(video_id, str) or not video_id.strip()
+        for video_id in fetched_ids
+    ):
+        raise ValueError("Invalid video_id")
+
+    if len(fetched_ids) != len(set(fetched_ids)):
+        raise ValueError("Duplicate video_id found")
+
+    placeholders = ", ".join("?" for _ in fetched_ids)
+
+    return {
+        "sql": f"""
+            UPDATE videos
+            SET deleted = 1
+            WHERE status = ?
+              AND video_id NOT IN ({placeholders})
+        """,
+        "params": [status, *fetched_ids],
+    }
+
+
+def validate_sync_safety(
+    fetched_ids: list[str],
+    existing_ids: list[str],
+    *,
+    fetch_complete: bool,
+    max_deletion_ratio: float = 0.2,
+) -> None:
+    """Validate a video fetch before generating deletion statements."""
+    if not fetch_complete:
+        raise ValueError("Video fetch is incomplete")
+
+    if not fetched_ids:
+        raise ValueError("Cannot synchronize empty fetch results")
+
+    if (
+        not isinstance(max_deletion_ratio, (int, float))
+        or isinstance(max_deletion_ratio, bool)
+        or not 0 <= max_deletion_ratio <= 1
+    ):
+        raise ValueError("Invalid max_deletion_ratio")
+
+    if len(fetched_ids) != len(set(fetched_ids)):
+        raise ValueError("Duplicate fetched video_id")
+
+    if len(existing_ids) != len(set(existing_ids)):
+        raise ValueError("Duplicate existing video_id")
+
+    existing = set(existing_ids)
+    fetched = set(fetched_ids)
+
+    missing = existing - fetched
+
+    if existing:
+        deletion_ratio = len(missing) / len(existing)
+
+        if deletion_ratio > max_deletion_ratio:
+            raise ValueError(
+                f"Too many missing videos: "
+                f"{len(missing)}/{len(existing)} "
+                f"({deletion_ratio:.1%})"
+            )
