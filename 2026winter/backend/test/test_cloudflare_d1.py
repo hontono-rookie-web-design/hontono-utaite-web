@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 
-from lib.cloudflare_d1 import CloudflareD1Client
+from lib.cloudflare_d1 import CloudflareD1Client, fetch_videos
 
 
 @pytest.fixture
@@ -154,3 +154,42 @@ def test_query_failed_result(mock_post, client):
 
     with pytest.raises(RuntimeError, match="no successful result"):
         client.query("SELECT * FROM videos")
+
+
+@patch("lib.cloudflare_d1.requests.post")
+def test_fetch_videos_all(mock_post, client):
+    """Fetch all videos in a deterministic order."""
+    expected = [
+        {"video_id": "sm001", "title": "Video A"},
+        {"video_id": "sm002", "title": "Video B"},
+    ]
+    mock_post.return_value = make_response(expected)
+
+    result = fetch_videos(client)
+
+    assert result == expected
+    assert mock_post.call_args.kwargs["json"] == {
+        "sql": "SELECT * FROM videos ORDER BY video_id",
+        "params": [],
+    }
+
+
+@patch("lib.cloudflare_d1.requests.post")
+def test_fetch_videos_by_status(mock_post, client):
+    """Fetch videos from a specified participation category."""
+    expected = [
+        {
+            "video_id": "sm001",
+            "title": "Video A",
+            "status": "ルーキー",
+        }
+    ]
+    mock_post.return_value = make_response(expected)
+
+    result = fetch_videos(client, status="ルーキー")
+
+    assert result == expected
+    assert mock_post.call_args.kwargs["json"] == {
+        "sql": ("SELECT * FROM videos " "WHERE status = ? ORDER BY video_id"),
+        "params": ["ルーキー"],
+    }

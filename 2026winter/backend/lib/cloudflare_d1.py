@@ -51,3 +51,20 @@ class CloudflareD1Client:
             raise RuntimeError("Cloudflare D1 query returned no successful result")
 
         return [row for result in results for row in result.get("results", [])]
+
+
+def fetch_videos(
+    client: CloudflareD1Client,
+    status: str | None = None,
+) -> list[dict]:
+    """Fetch videos from Cloudflare D1.
+
+    Returns the same list[dict] structure as the local SQLite client.
+    """
+    if status is None:
+        return client.query("SELECT * FROM videos ORDER BY video_id")
+
+    return client.query(
+        "SELECT * FROM videos WHERE status = ? ORDER BY video_id",
+        [status],
+    )
