@@ -139,3 +139,67 @@ test("includes scoped deletions after video upserts", () => {
   assert.equal(statements.length, 5);
   assert.match(statements[4].sql, /UPDATE videos/);
 });
+
+test("rejects deletion plans before database access", async () => {
+  const { database, calls } = createDatabase();
+
+  const plan = createPlan({
+    deletions: [
+      {
+        sql: `
+          UPDATE videos
+          SET deleted = 1
+          WHERE video_id = ?
+            AND status = ?
+            AND deleted = 0
+        `,
+        params: ["sm002", "ルーキー"],
+      },
+    ],
+  });
+
+  await assert.rejects(
+    executeRegisteredVideoSyncPlan(database, plan, createRequest()),
+    /Video deletions are disabled/,
+  );
+
+  assert.equal(calls.prepared.length, 0);
+  assert.equal(calls.batches.length, 0);
+});
+
+test("allows registered synchronization without deletions", async () => {
+  const { database, calls } = createDatabase();
+
+  const result = await executeRegisteredVideoSyncPlan(
+    database,
+    createPlan({ deletions: [] }),
+    createRequest(),
+  );
+
+  assert.equal(result.deletionCount, 0);
+  assert.equal(calls.batches.length, 1);
+});
+
+test("rejects deletion-only execution plans", async () => {
+  const { database, calls } = createDatabase();
+
+  await assert.rejects(
+    executeRegisteredVideoSyncPlan(
+      database,
+      createPlan({
+        upserts: [],
+        deletions: [
+          {
+            sql: "UPDATE videos SET deleted = 1 WHERE video_id = ?",
+            params: ["sm002"],
+          },
+        ],
+      }),
+      createRequest(),
+    ),
+    /Video deletions are disabled/,
+  );
+
+  assert.equal(calls.prepared.length, 0);
+  assert.equal(calls.batches.length, 0);
+});

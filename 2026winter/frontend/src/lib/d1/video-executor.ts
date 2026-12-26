@@ -10,10 +10,14 @@
 
 import type { VideoSyncPlan } from "./video-plan.ts";
 import type { D1Statement } from "./video-sql.ts";
-import { buildVideoExecutionStatements } from "./video-execution.ts";
-import { validateVideoExecutionLimits } from "./video-execution-limits.ts";
 import type { VideoSyncRequest } from "./video-sync-contract.ts";
-import { buildRegisteredVideoExecutionStatements } from "./video-execution.ts";
+
+import {
+  buildVideoExecutionStatements,
+  buildRegisteredVideoExecutionStatements,
+} from "./video-execution.ts";
+
+import { validateVideoExecutionLimits } from "./video-execution-limits.ts";
 
 interface PreparedStatement {
   bind(...values: D1Statement["params"]): PreparedStatement;
@@ -31,6 +35,16 @@ export interface VideoExecutionResult {
   newRevision: number;
 }
 
+/**
+ * Execute a trusted synchronization plan.
+ *
+ * This is the original executor retained for compatibility
+ * with existing internal tests.
+ *
+ * IMPORTANT:
+ * This legacy executor does not include run registration.
+ * It must not be exposed through the HTTP API.
+ */
 export async function executeVideoSyncPlan(
   database: BatchDatabase,
   plan: VideoSyncPlan,
@@ -63,23 +77,39 @@ export async function executeVideoSyncPlan(
  *
  * The registration, revision guards, and video writes
  * must all succeed in the same D1 transaction.
+ *
+ * Deletions remain disabled until collection completeness
+ * can be independently verified.
+ *
+ * This is the execution path intended for the future
+ * authenticated HTTP API.
  */
 export async function executeRegisteredVideoSyncPlan(
   database: BatchDatabase,
   plan: VideoSyncPlan,
   request: VideoSyncRequest,
 ): Promise<VideoExecutionResult> {
+  // BE3: Deletions are disabled until collection completeness
+  // can be independently verified.
+  //
+  // Never accept an allowDeletions flag from HTTP clients.
+  if (plan.deletions.length > 0) {
+    throw new Error("Video deletions are disabled until collection verification is implemented");
+  }
+
+  // Build registration, revision guards, and video writes.
   const statements = buildRegisteredVideoExecutionStatements(plan, request);
 
   // Validate before preparing or executing SQL.
   validateVideoExecutionLimits(statements);
 
+  // Prepare all statements before starting the batch.
   const prepared = statements.map((statement) =>
     database.prepare(statement.sql).bind(...statement.params),
   );
 
-  // A duplicate run ID or revision conflict must
-  // propagate as a batch failure.
+  // Execute everything in one atomic D1 batch.
+  // Duplicate run IDs and revision conflicts must propagate.
   await database.batch(prepared);
 
   return {
