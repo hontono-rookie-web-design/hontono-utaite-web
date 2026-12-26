@@ -7,6 +7,10 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { stageVideoChunk } from "../src/lib/d1/video-staging.ts";
 import { verifyStagedVideoCollection } from "../src/lib/d1/video-staging-verification.ts";
 import { markStagedCollectionVerified } from "../src/lib/d1/video-staging-transition.ts";
+import {
+  uploadStagingChunk,
+  StagingChunkConflictError,
+} from "../src/lib/d1/video-staging-retry.ts";
 
 const RUN_ID = "80d2bdc0-57d5-473a-a136-1b7f0b0ca197";
 
@@ -549,6 +553,258 @@ test("rejects a mutation between verification and transition", async () => {
 
     assert.equal(row.state, "pending");
     assert.equal(row.staging_revision, 6);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("inserts a staging chunk through the retry executor", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+
+    const result = await uploadStagingChunk(db, {
+      runId: RUN_ID,
+      chunkIndex: 0,
+      videos: [
+        { contentId: "sm001", title: "One" },
+        { contentId: "sm002", title: "Two" },
+      ],
+    });
+
+    assert.equal(result.outcome, "inserted");
+    assert.equal(result.videoCount, 2);
+
+    const row = await db
+      .prepare(
+        `SELECT staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    // One chunk insert and two video inserts.
+    assert.equal(row.staging_revision, 3);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("recognizes an identical retry without changing the revision", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+
+    const chunk = {
+      runId: RUN_ID,
+      chunkIndex: 0,
+      videos: [
+        { contentId: "sm001", title: "One" },
+        { contentId: "sm002", title: "Two" },
+      ],
+    };
+
+    const first = await uploadStagingChunk(db, chunk);
+    const second = await uploadStagingChunk(db, chunk);
+
+    assert.equal(first.outcome, "inserted");
+    assert.equal(second.outcome, "already_received");
+
+    const row = await db
+      .prepare(
+        `SELECT staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(row.staging_revision, 3);
+
+    const count = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM video_sync_staging_videos
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(count.count, 2);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects conflicting retries without changing stored data", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+
+    await uploadStagingChunk(db, {
+      runId: RUN_ID,
+      chunkIndex: 0,
+      videos: [{ contentId: "sm001", title: "Original" }],
+    });
+
+    await assert.rejects(
+      uploadStagingChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: 0,
+        videos: [{ contentId: "sm001", title: "Changed" }],
+      }),
+      StagingChunkConflictError,
+    );
+
+    const row = await db
+      .prepare(
+        `SELECT payload_json
+         FROM video_sync_staging_videos
+         WHERE run_id = ? AND video_id = ?`,
+      )
+      .bind(RUN_ID, "sm001")
+      .first();
+
+    assert.equal(JSON.parse(row.payload_json).title, "Original");
+
+    const revision = await db
+      .prepare(
+        `SELECT staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(revision.staging_revision, 2);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rolls back a failed retry with a duplicate video across chunks", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+
+    await uploadStagingChunk(db, {
+      runId: RUN_ID,
+      chunkIndex: 0,
+      videos: [{ contentId: "sm001", title: "Original" }],
+    });
+
+    await assert.rejects(
+      uploadStagingChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: 1,
+        videos: [
+          { contentId: "sm003", title: "New" },
+          { contentId: "sm001", title: "Duplicate" },
+        ],
+      }),
+      /UNIQUE|constraint/i,
+    );
+
+    const chunk = await db
+      .prepare(
+        `SELECT chunk_index
+         FROM video_sync_staging_chunks
+         WHERE run_id = ? AND chunk_index = 1`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(chunk, null);
+
+    const newVideo = await db
+      .prepare(
+        `SELECT video_id
+         FROM video_sync_staging_videos
+         WHERE run_id = ? AND video_id = ?`,
+      )
+      .bind(RUN_ID, "sm003")
+      .first();
+
+    assert.equal(newVideo, null);
+
+    const revision = await db
+      .prepare(
+        `SELECT staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(revision.staging_revision, 2);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects uploads after the collection is verified", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await markStagedCollectionVerified(db, RUN_ID);
+
+    await assert.rejects(
+      uploadStagingChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: 0,
+        videos: [
+          { contentId: "sm001", title: "One" },
+          { contentId: "sm002", title: "Two" },
+        ],
+      }),
+      /not pending/i,
+    );
+
+    const row = await db
+      .prepare(
+        `SELECT state, staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(row.state, "verified");
+    assert.equal(row.staging_revision, 5);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects retries for unknown collection runs", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await assert.rejects(
+      uploadStagingChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: 0,
+        videos: [{ contentId: "sm001", title: "One" }],
+      }),
+      /Staging collection not found/,
+    );
+
+    const count = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM video_sync_staging_chunks`,
+      )
+      .first();
+
+    assert.equal(count.count, 0);
   } finally {
     await mf.dispose();
   }
