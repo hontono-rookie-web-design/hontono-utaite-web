@@ -5,7 +5,6 @@ import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
 import { fetchVideosSheet } from "@/lib/fetchSheet";
 
 export const dynamic = "force-static";
-export const revalidate = 3600;
 
 const TITLE = "楽曲一覧";
 
@@ -24,9 +23,7 @@ export default async function Page() {
     return <TBA title={TITLE} />;
   }
 
-  const rawVideos = await fetchVideosSheet(
-    CONFIG.videosheets.status.rookie.name,
-  );
+  const rawVideos = await fetchVideosSheet(CONFIG.videosheets.status.rookie.name);
 
   // クライアントには表示に必要な項目のみを渡す
   const videos: VideoListItem[] = rawVideos.map((item) => ({

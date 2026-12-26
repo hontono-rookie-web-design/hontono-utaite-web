@@ -15,6 +15,17 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // 後勝ちのため、汎用ルールは先に、個別ルールは後に置く。
+      // SSG で生成した HTML ページ: ブラウザには再検証させ、CDN ではキャッシュする
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
       // ビルド済み静的アセット（ハッシュ付き）: 長期キャッシュ
       {
         source: "/_next/static/:path*",
@@ -61,46 +72,6 @@ const nextConfig: NextConfig = {
           {
             key: "Cache-Control",
             value: "no-store",
-          },
-        ],
-      },
-      // トップページは常に最新を優先
-      {
-        source: "/",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "max-age=0, must-revalidate",
-          },
-        ],
-      },
-      // 投稿作品ページのブラウザキャッシュは再検証を必須にする
-      {
-        source: "/submissions/songs/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-cache, must-revalidate, max-age=0",
-          },
-        ],
-      },
-      // 投票ページのブラウザキャッシュは再検証を必須にする
-      {
-        source: "/submissions/vote/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-cache, must-revalidate, max-age=0",
-          },
-        ],
-      },
-      // その他の HTMLページは常に最新を優先（必要ならここを s-maxage 等に調整）
-      {
-        source: "/(.*)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-cache, must-revalidate, max-age=0",
           },
         ],
       },
