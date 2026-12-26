@@ -9,7 +9,10 @@ import { stageVideoChunk } from "../src/lib/d1/video-staging.ts";
 const RUN_ID = "80d2bdc0-57d5-473a-a136-1b7f0b0ca197";
 const OTHER_RUN_ID = "d4976aa3-786f-43d9-a80c-ea1c4050b9a7";
 
-const MIGRATIONS = ["../../backend/migrations/0004_create_video_sync_staging.sql"];
+const MIGRATIONS = [
+  "../../backend/migrations/0004_create_video_sync_staging.sql",
+  "../../backend/migrations/0005_add_staging_video_index.sql",
+];
 
 function readMigration(path) {
   const sql = readFileSync(new URL(path, import.meta.url), "utf8");

@@ -30,20 +30,25 @@ async function createDatabase() {
   try {
     const db = await mf.getD1Database("DB");
 
-    const sql = readFileSync(
-      new URL("../../backend/migrations/0004_create_video_sync_staging.sql", import.meta.url),
-      "utf8",
-    );
+    // Apply the staging schema and explicit ordering migration.
+    const migrations = [
+      "../../backend/migrations/0004_create_video_sync_staging.sql",
+      "../../backend/migrations/0005_add_staging_video_index.sql",
+    ];
 
-    const statements = sql
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("--"))
-      .join("\n")
-      .split(";")
-      .map((statement) => statement.trim())
-      .filter(Boolean);
+    for (const path of migrations) {
+      const sql = readFileSync(new URL(path, import.meta.url), "utf8");
 
-    await db.batch(statements.map((statement) => db.prepare(statement)));
+      const statements = sql
+        .split("\n")
+        .filter((line) => !line.trim().startsWith("--"))
+        .join("\n")
+        .split(";")
+        .map((statement) => statement.trim())
+        .filter(Boolean);
+
+      await db.batch(statements.map((statement) => db.prepare(statement)));
+    }
 
     return { db, mf };
   } catch (error) {
@@ -113,7 +118,7 @@ test("verifies a complete staged collection", async () => {
     assert.equal(result.status, "ルーキー");
     assert.equal(result.videoIdsSha256, digest);
 
-    // Verification must not change the staging state.
+    // Verification must not modify the staging state.
     const run = await db
       .prepare(
         `SELECT state
@@ -244,6 +249,54 @@ test("rejects an unknown collection", async () => {
 
   try {
     await assert.rejects(verifyStagedVideoCollection(db, RUN_ID), /not found/);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects a missing staged video position", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await db
+      .prepare(
+        `UPDATE video_sync_staging_videos
+         SET video_index = 9
+         WHERE run_id = ? AND video_id = ?`,
+      )
+      .bind(RUN_ID, "sm002")
+      .run();
+
+    await assert.rejects(
+      verifyStagedVideoCollection(db, RUN_ID),
+      /Missing or unexpected staged video index/,
+    );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects duplicate positions within a chunk", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await assert.rejects(
+      db
+        .prepare(
+          `UPDATE video_sync_staging_videos
+           SET video_index = 0
+           WHERE run_id = ? AND video_id = ?`,
+        )
+        .bind(RUN_ID, "sm002")
+        .run(),
+      /UNIQUE|constraint/i,
+    );
   } finally {
     await mf.dispose();
   }

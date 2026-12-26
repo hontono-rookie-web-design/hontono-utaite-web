@@ -1,3 +1,4 @@
+
 /**
  * BE3: Stage one Niconico collection chunk in D1.
  *
@@ -37,12 +38,16 @@ export interface StagingChunkResult {
 const MAX_CHUNK_VIDEOS = 1000;
 const MAX_CHUNK_BYTES = 900 * 1024;
 
-const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RUN_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const encoder = new TextEncoder();
 
 async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    encoder.encode(value),
+  );
 
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -59,11 +64,18 @@ export async function stageVideoChunk(
   database: StagingDatabase,
   input: StagingChunk,
 ): Promise<StagingChunkResult> {
-  if (!input || typeof input.runId !== "string" || !RUN_ID_PATTERN.test(input.runId)) {
+  if (
+    !input ||
+    typeof input.runId !== "string" ||
+    !RUN_ID_PATTERN.test(input.runId)
+  ) {
     throw new Error("Invalid staging run ID");
   }
 
-  if (!Number.isSafeInteger(input.chunkIndex) || input.chunkIndex < 0) {
+  if (
+    !Number.isSafeInteger(input.chunkIndex) ||
+    input.chunkIndex < 0
+  ) {
     throw new Error("Invalid staging chunk index");
   }
 
@@ -76,6 +88,7 @@ export async function stageVideoChunk(
   }
 
   const seenIds = new Set<string>();
+
   const serializedVideos: {
     videoId: string;
     payloadJson: string;
@@ -115,9 +128,14 @@ export async function stageVideoChunk(
 
   // Measure the complete chunk records, including JSON
   // punctuation and UTF-8 multibyte characters.
-  const canonicalJson = `[${serializedVideos.map((video) => video.payloadJson).join(",")}]`;
+  const canonicalJson = `[${serializedVideos
+    .map((video) => video.payloadJson)
+    .join(",")}]`;
 
-  if (encoder.encode(canonicalJson).byteLength > MAX_CHUNK_BYTES) {
+  if (
+    encoder.encode(canonicalJson).byteLength >
+    MAX_CHUNK_BYTES
+  ) {
     throw new Error("Staging chunk exceeds byte limit");
   }
 
@@ -127,11 +145,10 @@ export async function stageVideoChunk(
   const prepared: PreparedStatement[] = [];
 
   // Only an existing pending collection may receive chunks.
-  // The condition executes inside the batch, avoiding a
-  // separate read-then-write state check.
+  // This condition executes inside the batch.
   //
-  // If this INSERT creates no row, the subsequent video
-  // inserts must fail their foreign-key constraint.
+  // If the INSERT creates no row, subsequent video inserts
+  // must fail their foreign-key constraint.
   prepared.push(
     database
       .prepare(
@@ -145,25 +162,51 @@ export async function stageVideoChunk(
           AND expected_chunk_count > ?
         `,
       )
-      .bind(input.chunkIndex, serializedVideos.length, chunkSha256, runId, input.chunkIndex),
+      .bind(
+        input.chunkIndex,
+        serializedVideos.length,
+        chunkSha256,
+        runId,
+        input.chunkIndex,
+      ),
   );
 
-  for (const video of serializedVideos) {
+  // Store explicit positions within the chunk.
+  // Each chunk starts at video_index = 0.
+  for (
+    let videoIndex = 0;
+    videoIndex < serializedVideos.length;
+    videoIndex++
+  ) {
+    const video = serializedVideos[videoIndex];
+
     prepared.push(
       database
         .prepare(
           `
           INSERT INTO video_sync_staging_videos
-            (run_id, chunk_index, video_id, payload_json)
-          VALUES (?, ?, ?, ?)
+            (
+              run_id,
+              chunk_index,
+              video_index,
+              video_id,
+              payload_json
+            )
+          VALUES (?, ?, ?, ?, ?)
           `,
         )
-        .bind(runId, input.chunkIndex, video.videoId, video.payloadJson),
+        .bind(
+          runId,
+          input.chunkIndex,
+          videoIndex,
+          video.videoId,
+          video.payloadJson,
+        ),
     );
   }
 
   // The staging chunk, all video records, and all database
-  // constraints execute in one transaction.
+  // constraints execute in one atomic transaction.
   await database.batch(prepared);
 
   return {
