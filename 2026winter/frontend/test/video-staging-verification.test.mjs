@@ -15,6 +15,51 @@ async function sha256(text) {
   return Buffer.from(digest).toString("hex");
 }
 
+/**
+ * Split our migration files into executable statements.
+ *
+ * CREATE TRIGGER ... BEGIN ... END contains internal
+ * semicolons, so it must be treated as one statement.
+ *
+ * This helper is specific to the project's current
+ * migration format, not a general SQL parser.
+ */
+function splitMigration(sql) {
+  const statements = [];
+  let current = [];
+  let inTrigger = false;
+
+  for (const line of sql.split(/\r?\n/)) {
+    const trimmed = line.trim();
+
+    if (!trimmed || trimmed.startsWith("--")) {
+      continue;
+    }
+
+    if (/^CREATE\s+TRIGGER\b/i.test(trimmed)) {
+      inTrigger = true;
+    }
+
+    current.push(line);
+
+    const endsTrigger = inTrigger && /^END\s*;\s*$/i.test(trimmed);
+
+    const endsStatement = !inTrigger && trimmed.endsWith(";");
+
+    if (endsTrigger || endsStatement) {
+      statements.push(current.join("\n").trim());
+      current = [];
+      inTrigger = false;
+    }
+  }
+
+  if (current.length > 0) {
+    throw new Error("Incomplete SQL migration statement");
+  }
+
+  return statements;
+}
+
 async function createDatabase() {
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -34,20 +79,17 @@ async function createDatabase() {
     const migrations = [
       "../../backend/migrations/0004_create_video_sync_staging.sql",
       "../../backend/migrations/0005_add_staging_video_index.sql",
+      "../../backend/migrations/0006_add_staging_revision.sql",
     ];
 
     for (const path of migrations) {
       const sql = readFileSync(new URL(path, import.meta.url), "utf8");
 
-      const statements = sql
-        .split("\n")
-        .filter((line) => !line.trim().startsWith("--"))
-        .join("\n")
-        .split(";")
-        .map((statement) => statement.trim())
-        .filter(Boolean);
+      const statements = splitMigration(sql);
 
-      await db.batch(statements.map((statement) => db.prepare(statement)));
+      for (const statement of statements) {
+        await db.prepare(statement).run();
+      }
     }
 
     return { db, mf };
@@ -297,6 +339,61 @@ test("rejects duplicate positions within a chunk", async () => {
         .run(),
       /UNIQUE|constraint/i,
     );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("returns the verified staging revision", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    const result = await verifyStagedVideoCollection(db, RUN_ID);
+
+    // Two chunk inserts and three video inserts.
+    assert.equal(result.stagingRevision, 5);
+
+    const row = await db
+      .prepare(
+        `SELECT staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(result.stagingRevision, row.staging_revision);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("returns a new revision after a valid staging mutation", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    const before = await verifyStagedVideoCollection(db, RUN_ID);
+
+    // A harmless metadata update still counts as a
+    // staging mutation and must increase the revision.
+    await db
+      .prepare(
+        `UPDATE video_sync_staging_chunks
+         SET video_count = video_count
+         WHERE run_id = ? AND chunk_index = 0`,
+      )
+      .bind(RUN_ID)
+      .run();
+
+    const after = await verifyStagedVideoCollection(db, RUN_ID);
+
+    assert.equal(after.stagingRevision, before.stagingRevision + 1);
   } finally {
     await mf.dispose();
   }
