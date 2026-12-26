@@ -6,6 +6,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 import { stageVideoChunk } from "../src/lib/d1/video-staging.ts";
 import { verifyStagedVideoCollection } from "../src/lib/d1/video-staging-verification.ts";
+import { markStagedCollectionVerified } from "../src/lib/d1/video-staging-transition.ts";
 
 const RUN_ID = "80d2bdc0-57d5-473a-a136-1b7f0b0ca197";
 
@@ -394,6 +395,160 @@ test("returns a new revision after a valid staging mutation", async () => {
     const after = await verifyStagedVideoCollection(db, RUN_ID);
 
     assert.equal(after.stagingRevision, before.stagingRevision + 1);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("marks a valid staged collection as verified", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    const result = await markStagedCollectionVerified(db, RUN_ID);
+
+    assert.equal(result.state, "verified");
+    assert.equal(result.videoCount, 3);
+    assert.equal(result.chunkCount, 2);
+    assert.equal(result.stagingRevision, 5);
+
+    const row = await db
+      .prepare(
+        `SELECT state, staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(row.state, "verified");
+    assert.equal(row.staging_revision, 5);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("does not verify incomplete collections", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+
+    await stageVideoChunk(db, {
+      runId: RUN_ID,
+      chunkIndex: 0,
+      videos: [
+        { contentId: "sm001", title: "One" },
+        { contentId: "sm002", title: "Two" },
+      ],
+    });
+
+    await assert.rejects(markStagedCollectionVerified(db, RUN_ID), /chunk count mismatch/);
+
+    const row = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(row.state, "pending");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects repeated verification transitions", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await markStagedCollectionVerified(db, RUN_ID);
+
+    await assert.rejects(markStagedCollectionVerified(db, RUN_ID), /state or metadata/);
+
+    const row = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(row.state, "verified");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects a mutation between verification and transition", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    // Simulate a concurrent write happening immediately
+    // before the guarded UPDATE executes.
+    const concurrentDatabase = {
+      prepare(sql) {
+        const statement = db.prepare(sql);
+
+        if (!/UPDATE video_sync_staging_runs\s+SET state = 'verified'/i.test(sql)) {
+          return statement;
+        }
+
+        return {
+          bind(...params) {
+            const bound = statement.bind(...params);
+
+            return {
+              async first() {
+                await db
+                  .prepare(
+                    `UPDATE video_sync_staging_chunks
+                     SET video_count = video_count
+                     WHERE run_id = ?
+                       AND chunk_index = 0`,
+                  )
+                  .bind(RUN_ID)
+                  .run();
+
+                return bound.first();
+              },
+            };
+          },
+        };
+      },
+
+      batch(statements) {
+        return db.batch(statements);
+      },
+    };
+
+    await assert.rejects(
+      markStagedCollectionVerified(concurrentDatabase, RUN_ID),
+      /changed after verification/,
+    );
+
+    const row = await db
+      .prepare(
+        `SELECT state, staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(row.state, "pending");
+    assert.equal(row.staging_revision, 6);
   } finally {
     await mf.dispose();
   }
