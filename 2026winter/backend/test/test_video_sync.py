@@ -7,6 +7,7 @@ from lib.video_sync import (
     build_video_upserts,
     build_scoped_deletion,
     validate_sync_safety,
+    build_video_sync_plan,
 )
 
 MIGRATION_PATH = (
@@ -187,3 +188,112 @@ def test_small_deletion_allowed():
         existing_ids=["sm001", "sm002", "sm003", "sm004", "sm005"],
         fetch_complete=True,
     )
+
+
+def test_build_video_sync_plan():
+    videos = [
+        {
+            "video_id": "sm001",
+            "title": "Updated Video A",
+            "status": "ルーキー",
+        },
+        {
+            "video_id": "sm002",
+            "title": "New Video B",
+            "status": "ルーキー",
+        },
+    ]
+
+    statements = build_video_sync_plan(
+        videos,
+        existing_ids=["sm001", "sm002"],
+        status="ルーキー",
+        fetch_complete=True,
+    )
+
+    assert len(statements) == 3
+    assert all("sql" in statement for statement in statements)
+    assert all("params" in statement for statement in statements)
+    assert "ON CONFLICT(video_id)" in statements[0]["sql"]
+    assert "SET deleted = 1" in statements[-1]["sql"]
+
+
+def test_sync_plan_rejects_incomplete_fetch():
+    with pytest.raises(ValueError, match="incomplete"):
+        build_video_sync_plan(
+            [
+                {
+                    "video_id": "sm001",
+                    "title": "Video A",
+                    "status": "ルーキー",
+                }
+            ],
+            existing_ids=["sm001"],
+            status="ルーキー",
+            fetch_complete=False,
+        )
+
+
+def test_sync_plan_rejects_wrong_status():
+    with pytest.raises(ValueError, match="sync scope"):
+        build_video_sync_plan(
+            [
+                {
+                    "video_id": "sm001",
+                    "title": "Video A",
+                    "status": "その他",
+                }
+            ],
+            existing_ids=["sm001"],
+            status="ルーキー",
+            fetch_complete=True,
+        )
+
+
+def test_sync_plan_preserves_other_categories():
+    with sqlite3.connect(":memory:") as db:
+        db.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
+
+        db.executemany(
+            """
+            INSERT INTO videos (video_id, title, status)
+            VALUES (?, ?, ?)
+            """,
+            [
+                ("sm001", "Old A", "ルーキー"),
+                ("sm003", "Other", "その他"),
+            ],
+        )
+
+        statements = build_video_sync_plan(
+            [
+                {
+                    "video_id": "sm002",
+                    "title": "New B",
+                    "status": "ルーキー",
+                }
+            ],
+            existing_ids=["sm001"],
+            status="ルーキー",
+            fetch_complete=True,
+            max_deletion_ratio=1.0,
+        )
+
+        with db:
+            for statement in statements:
+                db.execute(
+                    statement["sql"],
+                    statement["params"],
+                )
+
+        result = db.execute("""
+            SELECT video_id, deleted
+            FROM videos
+            ORDER BY video_id
+            """).fetchall()
+
+        assert result == [
+            ("sm001", 1),
+            ("sm002", 0),
+            ("sm003", 0),
+        ]

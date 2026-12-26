@@ -147,3 +147,43 @@ def validate_sync_safety(
                 f"{len(missing)}/{len(existing)} "
                 f"({deletion_ratio:.1%})"
             )
+
+
+def build_video_sync_plan(
+    videos: list[dict],
+    existing_ids: list[str],
+    status: str,
+    *,
+    fetch_complete: bool,
+    max_deletion_ratio: float = 0.2,
+) -> list[dict]:
+    """Prepare a validated video synchronization batch.
+
+    All validation must succeed before returning SQL statements.
+    The caller must execute the complete batch atomically.
+    """
+    if not isinstance(status, str) or not status.strip():
+        raise ValueError("status is required")
+
+    if not videos:
+        raise ValueError("Cannot synchronize empty fetch results")
+
+    fetched_ids = [str(video.get("video_id", "")).strip() for video in videos]
+
+    if any(video.get("status") != status for video in videos):
+        raise ValueError("Video status does not match sync scope")
+
+    # Validate metadata and reject invalid or duplicate video IDs.
+    upserts = build_video_upserts(videos)
+
+    # Reject incomplete fetches and excessive deletions.
+    validate_sync_safety(
+        fetched_ids,
+        existing_ids,
+        fetch_complete=fetch_complete,
+        max_deletion_ratio=max_deletion_ratio,
+    )
+
+    deletion = build_scoped_deletion(status, fetched_ids)
+
+    return [*upserts, deletion]
