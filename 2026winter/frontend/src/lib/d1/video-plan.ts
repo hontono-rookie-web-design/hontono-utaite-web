@@ -29,6 +29,7 @@ interface SyncState {
 }
 
 export interface VideoSyncPlan {
+  status: string;
   upserts: D1Statement[];
   deletions: D1Statement[];
   existingCount: number;
@@ -98,6 +99,7 @@ export async function buildVideoSyncPlan(
   }));
 
   return {
+    status: payload.status,
     upserts,
     deletions,
     existingCount: safety.existingCount,
