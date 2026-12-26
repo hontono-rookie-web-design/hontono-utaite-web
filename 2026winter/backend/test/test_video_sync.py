@@ -297,3 +297,58 @@ def test_sync_plan_preserves_other_categories():
             ("sm002", 0),
             ("sm003", 0),
         ]
+
+
+def test_sync_plan_rolls_back_when_a_statement_fails():
+    """A failed SQL batch must not leave partial video updates."""
+    with sqlite3.connect(":memory:") as db:
+        db.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
+
+        db.execute(
+            """
+            INSERT INTO videos (video_id, title, status)
+            VALUES (?, ?, ?)
+            """,
+            ("sm001", "Original Title", "ルーキー"),
+        )
+        db.commit()
+
+        statements = build_video_sync_plan(
+            videos=[
+                {
+                    "video_id": "sm001",
+                    "title": "Updated Title",
+                    "status": "ルーキー",
+                },
+                {
+                    "video_id": "sm002",
+                    "title": "New Video",
+                    "status": "ルーキー",
+                },
+            ],
+            existing_ids=["sm001"],
+            status="ルーキー",
+            fetch_complete=True,
+        )
+
+        # Simulate a failure in the final batch statement.
+        statements[-1] = {
+            "sql": "INSERT INTO nonexistent_table VALUES (?)",
+            "params": ["test"],
+        }
+
+        with pytest.raises(sqlite3.OperationalError):
+            with db:
+                for statement in statements:
+                    db.execute(
+                        statement["sql"],
+                        statement["params"],
+                    )
+
+        results = db.execute(
+            "SELECT video_id, title FROM videos ORDER BY video_id"
+        ).fetchall()
+
+        assert results == [
+            ("sm001", "Original Title"),
+        ]
