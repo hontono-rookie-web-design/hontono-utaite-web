@@ -6,10 +6,13 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { buildVideoSyncPlan } from "../src/lib/d1/video-plan.ts";
 import { executeVideoSyncPlan } from "../src/lib/d1/video-executor.ts";
 import { runCollectedVideoSync } from "../src/lib/d1/video-sync-service.ts";
+import { validateVideoSyncRequest } from "../src/lib/d1/video-sync-contract.ts";
+import { executeRegisteredVideoSyncPlan } from "../src/lib/d1/video-executor.ts";
 
 const migrations = [
   "../../backend/migrations/0001_create_videos.sql",
   "../../backend/migrations/0002_create_sync_state.sql",
+  "../../backend/migrations/0003_create_video_sync_runs.sql",
 ];
 
 async function createTestDatabase() {
@@ -81,6 +84,34 @@ function collection() {
       ],
     },
   });
+}
+
+const TEST_RUN_ID = "80d2bdc0-57d5-473a-a136-1b7f0b0ca197";
+
+function registeredRequest(runId = TEST_RUN_ID) {
+  return validateVideoSyncRequest({
+    schemaVersion: 1,
+    source: "niconico",
+    runId,
+    collectedAt: "2026-12-26T12:00:00.000Z",
+    videoCount: 1,
+    payload: {
+      status: "ルーキー",
+      videos: [
+        {
+          video_id: "sm001",
+          title: "Registered integration test video",
+          status: "ルーキー",
+        },
+      ],
+    },
+  });
+}
+
+async function countRegisteredRuns(db) {
+  const row = await db.prepare("SELECT COUNT(*) AS count FROM video_sync_runs").first();
+
+  return row.count;
 }
 
 async function seedRevision(db, revision = 5) {
@@ -205,6 +236,96 @@ test("rejects missing state without modifying videos", async () => {
     await assert.rejects(executeVideoSyncPlan(db, plan), /NOT NULL|constraint/i);
 
     assert.equal(await readRevision(db), undefined);
+    assert.equal(await readVideo(db), null);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("registers a run and synchronizes videos atomically", async () => {
+  const { db, mf } = await createTestDatabase();
+
+  try {
+    await seedRevision(db);
+
+    const request = registeredRequest();
+
+    const plan = await buildVideoSyncPlan(db, request.payload, { fetchComplete: true });
+
+    const result = await executeRegisteredVideoSyncPlan(db, plan, request);
+
+    assert.equal(result.newRevision, 6);
+    assert.equal(await readRevision(db), 6);
+    assert.equal(await countRegisteredRuns(db), 1);
+
+    const video = await readVideo(db);
+
+    assert.ok(video);
+    assert.equal(video.title, "Registered integration test video");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects a duplicate run without changing videos or revision", async () => {
+  const { db, mf } = await createTestDatabase();
+
+  try {
+    await seedRevision(db);
+
+    const request = registeredRequest();
+
+    const firstPlan = await buildVideoSyncPlan(db, request.payload, { fetchComplete: true });
+
+    await executeRegisteredVideoSyncPlan(db, firstPlan, request);
+
+    assert.equal(await readRevision(db), 6);
+
+    // Create a fresh plan, but reuse the original run ID.
+    // The duplicate must fail even with the current revision.
+    const secondPlan = await buildVideoSyncPlan(db, request.payload, { fetchComplete: true });
+
+    await assert.rejects(
+      executeRegisteredVideoSyncPlan(db, secondPlan, request),
+      /UNIQUE|constraint/i,
+    );
+
+    assert.equal(await readRevision(db), 6);
+    assert.equal(await countRegisteredRuns(db), 1);
+
+    const video = await readVideo(db);
+
+    assert.equal(video.title, "Registered integration test video");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rolls back run registration when revision guard fails", async () => {
+  const { db, mf } = await createTestDatabase();
+
+  try {
+    await seedRevision(db);
+
+    const request = registeredRequest("d4976aa3-786f-43d9-a80c-ea1c4050b9a7");
+
+    const plan = await buildVideoSyncPlan(db, request.payload, { fetchComplete: true });
+
+    // Simulate another synchronization changing the revision.
+    await db
+      .prepare(
+        `UPDATE video_sync_state
+         SET revision = 6
+         WHERE status = ?`,
+      )
+      .bind("ルーキー")
+      .run();
+
+    await assert.rejects(executeRegisteredVideoSyncPlan(db, plan, request), /NOT NULL|constraint/i);
+
+    // Registration must also be rolled back.
+    assert.equal(await countRegisteredRuns(db), 0);
+    assert.equal(await readRevision(db), 6);
     assert.equal(await readVideo(db), null);
   } finally {
     await mf.dispose();
