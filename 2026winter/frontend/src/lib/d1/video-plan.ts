@@ -71,6 +71,23 @@ export async function buildVideoSyncPlan(
     .bind(payload.status)
     .all<ExistingVideo>();
 
+  // Check whether synchronization changed while reading videos.
+  const latestState = await database
+    .prepare("SELECT revision FROM video_sync_state WHERE status = ?")
+    .bind(payload.status)
+    .all<SyncState>();
+
+  if (latestState.results.length !== 1) {
+    throw new Error("Synchronization state changed during planning");
+  }
+
+  const latestRevision = latestState.results[0].revision;
+  validateSyncRevision(latestRevision);
+
+  if (latestRevision !== expectedRevision) {
+    throw new Error("Synchronization revision changed during planning");
+  }
+
   // Previously deleted videos must not count as new deletions.
   const existingIds = existing.results
     .filter((video) => video.deleted === 0)

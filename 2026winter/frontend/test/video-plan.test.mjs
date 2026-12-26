@@ -4,10 +4,12 @@ import test from "node:test";
 import { buildVideoSyncPlan } from "../src/lib/d1/video-plan.ts";
 
 // Mock D1 database supporting revision and video queries.
+
 function mockDatabase(ids, revision = 0) {
+  let revisionReadCount = 0;
+
   return {
     prepare(sql) {
-      // Synchronization revision query.
       if (sql.includes("FROM video_sync_state")) {
         return {
           bind(status) {
@@ -15,8 +17,13 @@ function mockDatabase(ids, revision = 0) {
 
             return {
               async all() {
+                const readIndex = revisionReadCount++;
+
+                // Arrays simulate revisions changing between reads.
+                const currentRevision = Array.isArray(revision) ? revision[readIndex] : revision;
+
                 return {
-                  results: revision === null ? [] : [{ revision }],
+                  results: currentRevision === null ? [] : [{ revision: currentRevision }],
                 };
               },
             };
@@ -24,7 +31,6 @@ function mockDatabase(ids, revision = 0) {
         };
       }
 
-      // Existing videos query.
       assert.match(sql, /^SELECT video_id, deleted/);
 
       return {
@@ -191,6 +197,41 @@ test("rejects missing synchronization state", async () => {
 test("rejects invalid synchronization revisions", async () => {
   await assert.rejects(
     buildVideoSyncPlan(mockDatabase(["sm001"], -1), payload(["sm001"]), { fetchComplete: true }),
+    /Invalid synchronization revision/,
+  );
+});
+
+test("accepts unchanged revision during planning", async () => {
+  const plan = await buildVideoSyncPlan(mockDatabase(["sm001"], [5, 5]), payload(["sm001"]), {
+    fetchComplete: true,
+  });
+
+  assert.equal(plan.expectedRevision, 5);
+});
+
+test("rejects revision changes during planning", async () => {
+  await assert.rejects(
+    buildVideoSyncPlan(mockDatabase(["sm001"], [5, 6]), payload(["sm001"]), {
+      fetchComplete: true,
+    }),
+    /Synchronization revision changed during planning/,
+  );
+});
+
+test("rejects disappearing sync state during planning", async () => {
+  await assert.rejects(
+    buildVideoSyncPlan(mockDatabase(["sm001"], [5, null]), payload(["sm001"]), {
+      fetchComplete: true,
+    }),
+    /Synchronization state changed during planning/,
+  );
+});
+
+test("rejects invalid revision on the second read", async () => {
+  await assert.rejects(
+    buildVideoSyncPlan(mockDatabase(["sm001"], [5, -1]), payload(["sm001"]), {
+      fetchComplete: true,
+    }),
     /Invalid synchronization revision/,
   );
 });
