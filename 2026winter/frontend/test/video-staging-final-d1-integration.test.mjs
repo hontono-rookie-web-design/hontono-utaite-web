@@ -4,6 +4,14 @@ import test from "node:test";
 
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
+import { stageVideoChunk } from "../src/lib/d1/video-staging.ts";
+
+import { markStagedCollectionVerified } from "../src/lib/d1/video-staging-transition.ts";
+
+import { loadVerifiedStagingSnapshot } from "../src/lib/d1/video-staging-snapshot.ts";
+
+import { buildStagingFinalCommitBatch } from "../src/lib/d1/video-staging-final-commit.ts";
+
 const MIGRATIONS = [
   "0001_create_videos.sql",
   "0002_create_sync_state.sql",
@@ -152,6 +160,198 @@ test("loads completed-run fingerprint columns", async () => {
 
     assert.ok(columns.has("video_ids_sha256"));
     assert.ok(columns.has("video_count"));
+  } finally {
+    await mf.dispose();
+  }
+});
+
+const RUN_ID = "80d2bdc0-57d5-473a-a136-1b7f0b0ca197";
+const STATUS = "ルーキー";
+const COLLECTED_AT = "2026-12-26T12:00:00.000Z";
+
+function createVideo(index) {
+  return {
+    contentId: `sm${10000000 + index}`,
+    title: `Video ${index}`,
+    userId: 12345,
+    userName: "Test Singer",
+    startTime: COLLECTED_AT,
+    description: "Test description",
+    lengthSeconds: 180,
+    viewCounter: 1000,
+    likeCounter: 10,
+    commentCounter: 5,
+    mylistCounter: 3,
+    thumbnailUrl: "https://example.com/thumb.jpg",
+    status: STATUS,
+    excluded: false,
+  };
+}
+
+async function sha256(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+
+  return Buffer.from(digest).toString("hex");
+}
+
+/**
+ * Create a real staging run and synchronization state.
+ *
+ * These are initial test fixtures, not synchronization
+ * operations.
+ */
+async function createFinalCommitFixtures(db, videos) {
+  const ids = videos.map((video) => video.contentId).sort();
+
+  const fingerprint = await sha256(JSON.stringify(ids));
+
+  await db
+    .prepare(
+      `INSERT INTO video_sync_state
+         (status, revision)
+       VALUES (?, ?)`,
+    )
+    .bind(STATUS, 0)
+    .run();
+
+  await db
+    .prepare(
+      `INSERT INTO video_sync_staging_runs
+         (
+           run_id,
+           status,
+           source,
+           collected_at,
+           expected_video_count,
+           expected_chunk_count,
+           video_ids_sha256
+         )
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(RUN_ID, STATUS, "niconico", COLLECTED_AT, videos.length, 1, fingerprint)
+    .run();
+
+  await stageVideoChunk(db, {
+    runId: RUN_ID,
+    chunkIndex: 0,
+    videos,
+  });
+
+  const verified = await markStagedCollectionVerified(db, RUN_ID);
+
+  assert.equal(verified.state, "verified");
+
+  return fingerprint;
+}
+
+test("atomically commits a verified staging collection", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    const videos = [createVideo(1), createVideo(2)];
+
+    const fingerprint = await createFinalCommitFixtures(db, videos);
+
+    // Load the snapshot from real verified D1 data.
+    // Do not construct a trusted snapshot manually.
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.verification.videoCount, 2);
+
+    // Build all synchronization statements before
+    // submitting any database writes.
+    const commit = buildStagingFinalCommitBatch(snapshot, 0);
+
+    assert.equal(commit.runId, RUN_ID);
+    assert.equal(commit.videoCount, 2);
+
+    const prepared = commit.statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    // All final synchronization changes occur in
+    // this ONE atomic D1 batch.
+    await db.batch(prepared);
+
+    // 1. Videos were inserted successfully.
+    const storedVideos = await db
+      .prepare(
+        `SELECT video_id, title, status, deleted
+         FROM videos
+         ORDER BY video_id`,
+      )
+      .all();
+
+    assert.equal(storedVideos.results.length, 2);
+
+    assert.deepEqual(
+      storedVideos.results.map((video) => video.video_id),
+      ["sm10000001", "sm10000002"],
+    );
+
+    for (const video of storedVideos.results) {
+      assert.equal(video.status, STATUS);
+      assert.equal(video.deleted, 0);
+    }
+
+    // 2. Synchronization revision advanced once.
+    const syncState = await db
+      .prepare(
+        `SELECT revision
+         FROM video_sync_state
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .first();
+
+    assert.equal(syncState.revision, 1);
+
+    // 3. The completed run has the matching
+    // collection fingerprint and count.
+    const completed = await db
+      .prepare(
+        `SELECT
+           run_id,
+           status,
+           source,
+           video_ids_sha256,
+           video_count
+         FROM video_sync_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.ok(completed);
+    assert.equal(completed.run_id, RUN_ID);
+    assert.equal(completed.status, STATUS);
+    assert.equal(completed.source, "niconico");
+    assert.equal(completed.video_ids_sha256, fingerprint);
+    assert.equal(completed.video_count, 2);
+
+    // 4. The verified staging collection
+    // has transitioned to committed.
+    const stagingRun = await db
+      .prepare(
+        `SELECT state, staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(stagingRun.state, "committed");
+    assert.equal(stagingRun.staging_revision, snapshot.verification.stagingRevision);
+
+    // 5. The completed run was registered once.
+    const runCount = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM video_sync_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(runCount.count, 1);
   } finally {
     await mf.dispose();
   }
