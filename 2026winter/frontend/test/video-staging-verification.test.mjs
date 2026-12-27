@@ -11,6 +11,10 @@ import {
   uploadStagingChunk,
   StagingChunkConflictError,
 } from "../src/lib/d1/video-staging-retry.ts";
+import {
+  loadVerifiedStagingSnapshot,
+  StagingSnapshotError,
+} from "../src/lib/d1/video-staging-snapshot.ts";
 
 const RUN_ID = "80d2bdc0-57d5-473a-a136-1b7f0b0ca197";
 
@@ -805,6 +809,134 @@ test("rejects retries for unknown collection runs", async () => {
       .first();
 
     assert.equal(count.count, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("loads a verified staging snapshot from real D1", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await markStagedCollectionVerified(db, RUN_ID);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.verification.runId, RUN_ID);
+    assert.equal(snapshot.verification.status, "ルーキー");
+    assert.equal(snapshot.verification.videoCount, 3);
+    assert.equal(snapshot.verification.chunkCount, 2);
+    assert.equal(snapshot.verification.stagingRevision, 5);
+
+    assert.equal(snapshot.videos.length, 3);
+
+    const ids = snapshot.videos.map((video) => video.contentId);
+
+    assert.equal(new Set(ids).size, 3);
+
+    const stagingRun = await db
+      .prepare(
+        `SELECT state, staging_revision
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(stagingRun.state, "verified");
+    assert.equal(stagingRun.staging_revision, 5);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("does not load an unverified staging collection", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await assert.rejects(loadVerifiedStagingSnapshot(db, RUN_ID), StagingSnapshotError);
+
+    const stagingRun = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(stagingRun.state, "pending");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects staging payload modifications after verification", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await markStagedCollectionVerified(db, RUN_ID);
+
+    const before = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    await assert.rejects(
+      db
+        .prepare(
+          `UPDATE video_sync_staging_videos
+           SET payload_json = ?
+           WHERE run_id = ? AND video_id = ?`,
+        )
+        .bind(
+          JSON.stringify({
+            contentId: "sm001",
+            title: "Unauthorized modification",
+          }),
+          RUN_ID,
+          "sm001",
+        )
+        .run(),
+    );
+
+    const after = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.deepEqual(after, before);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects staging record deletion after verification", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createRun(db);
+    await stageCompleteCollection(db);
+
+    await markStagedCollectionVerified(db, RUN_ID);
+
+    await assert.rejects(
+      db
+        .prepare(
+          `DELETE FROM video_sync_staging_videos
+           WHERE run_id = ?`,
+        )
+        .bind(RUN_ID)
+        .run(),
+    );
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.verification.videoCount, 3);
+    assert.equal(snapshot.videos.length, 3);
   } finally {
     await mf.dispose();
   }
