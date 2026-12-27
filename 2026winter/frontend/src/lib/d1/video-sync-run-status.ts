@@ -1,13 +1,15 @@
 /**
- * BE3: Inspect a previously executed video sync run.
+ * BE3: Inspect a previously completed video sync run.
  *
- * Reads video_sync_runs, which is populated in the
- * same transaction as registered video synchronization.
+ * Reads the video_sync_runs registry.
+ * This module never writes to D1.
  *
- * This function is read-only.
+ * Fingerprint metadata is nullable for compatibility
+ * with synchronization runs created before migration 0007.
  *
  * IMPORTANT:
- * Run existence alone does not establish payload identity.
+ * A matching video-ID fingerprint does not prove that
+ * all video metadata is identical.
  */
 
 interface PreparedStatement {
@@ -25,11 +27,15 @@ export interface CompletedVideoSyncRun {
   source: "niconico";
   collectedAt: string;
   createdAt: string;
+  videoIdsSha256: string | null;
+  videoCount: number | null;
 }
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
 function isValidTimestamp(value: unknown): value is string {
   return (
@@ -41,14 +47,13 @@ function isValidTimestamp(value: unknown): value is string {
 }
 
 /**
- * Return a registered synchronization run, if present.
+ * Return a completed synchronization record, if present.
  *
- * A matching row means the registration transaction
- * committed, provided all writers use the registered
- * atomic execution protocol.
+ * A missing record does not prove that another request
+ * is not currently being processed.
  *
- * A missing row does not prove that an earlier request
- * never arrived or is not still being processed.
+ * Legacy records without fingerprint metadata are valid
+ * for lookup but cannot establish retry identity.
  */
 export async function getCompletedVideoSyncRun(
   database: RunStatusDatabase,
@@ -68,7 +73,9 @@ export async function getCompletedVideoSyncRun(
         status,
         source,
         collected_at,
-        created_at
+        created_at,
+        video_ids_sha256,
+        video_count
       FROM video_sync_runs
       WHERE run_id = ?
       `,
@@ -92,11 +99,34 @@ export async function getCompletedVideoSyncRun(
     throw new Error("Invalid completed video sync run metadata");
   }
 
+  const fingerprint = row.video_ids_sha256;
+  const count = row.video_count;
+
+  // Both fields must be absent together for legacy rows,
+  // or present together for fingerprinted rows.
+  if ((fingerprint === null) !== (count === null)) {
+    throw new Error("Incomplete completed video sync fingerprint metadata");
+  }
+
+  if (fingerprint !== null) {
+    if (
+      typeof fingerprint !== "string" ||
+      !SHA256_PATTERN.test(fingerprint) ||
+      typeof count !== "number" ||
+      !Number.isSafeInteger(count) ||
+      count <= 0
+    ) {
+      throw new Error("Invalid completed video sync fingerprint metadata");
+    }
+  }
+
   return {
     runId,
     status: row.status,
     source: "niconico",
     collectedAt: row.collected_at,
     createdAt: row.created_at,
+    videoIdsSha256: fingerprint as string | null,
+    videoCount: count as number | null,
   };
 }
