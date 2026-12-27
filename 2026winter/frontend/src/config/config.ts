@@ -5,7 +5,7 @@ export const CONFIG = {
 
   ranking: {
     prelim_cutoff: 1,
-    final_cutoff: null,
+    final_cutoff: 3,
   },
 
   videosheets: {
