@@ -356,3 +356,206 @@ test("atomically commits a verified staging collection", async () => {
     await mf.dispose();
   }
 });
+
+/**
+ * Capture the database state that must remain
+ * unchanged whenever the final commit fails.
+ */
+async function readFinalCommitState(db) {
+  const videos = await db
+    .prepare(
+      `SELECT *
+       FROM videos
+       ORDER BY video_id`,
+    )
+    .all();
+
+  const syncState = await db
+    .prepare(
+      `SELECT *
+       FROM video_sync_state
+       ORDER BY status`,
+    )
+    .all();
+
+  const completedRuns = await db
+    .prepare(
+      `SELECT *
+       FROM video_sync_runs
+       ORDER BY run_id`,
+    )
+    .all();
+
+  const stagingRuns = await db
+    .prepare(
+      `SELECT *
+       FROM video_sync_staging_runs
+       ORDER BY run_id`,
+    )
+    .all();
+
+  return {
+    videos: videos.results,
+    syncState: syncState.results,
+    completedRuns: completedRuns.results,
+    stagingRuns: stagingRuns.results,
+  };
+}
+
+async function executeFinalCommit(db, snapshot, revision) {
+  const commit = buildStagingFinalCommitBatch(snapshot, revision);
+
+  const prepared = commit.statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+  return db.batch(prepared);
+}
+
+test("rolls back final commit when sync revision is stale", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    // Simulate another synchronization advancing
+    // the revision before this commit executes.
+    await db
+      .prepare(
+        `UPDATE video_sync_state
+         SET revision = 1
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .run();
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(executeFinalCommit(db, snapshot, 0));
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+    assert.equal(after.syncState[0].revision, 1);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rejects a duplicate final commit without additional writes", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    // First synchronization succeeds.
+    await executeFinalCommit(db, snapshot, 0);
+
+    const before = await readFinalCommitState(db);
+
+    // Simulate the caller retrying after losing
+    // the original successful response.
+    await assert.rejects(executeFinalCommit(db, snapshot, 0));
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 2);
+    assert.equal(after.completedRuns.length, 1);
+    assert.equal(after.stagingRuns[0].state, "committed");
+    assert.equal(after.syncState[0].revision, 1);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rolls back final commit when staging is no longer verified", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    // Simulate staging state changing between
+    // snapshot loading and final execution.
+    await db
+      .prepare(
+        `UPDATE video_sync_staging_runs
+         SET state = 'committed'
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .run();
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(executeFinalCommit(db, snapshot, 0));
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.syncState[0].revision, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rolls back registration and revision when a video write fails", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    const commit = buildStagingFinalCommitBatch(snapshot, 0);
+
+    const brokenStatements = commit.statements.map((statement) => ({ ...statement }));
+
+    // Introduce a SQL failure at the first video
+    // upsert, after registration and revision guards.
+    const upsertIndex = brokenStatements.findIndex((statement) =>
+      /INSERT INTO videos\b/i.test(statement.sql),
+    );
+
+    assert.ok(upsertIndex > 0);
+
+    brokenStatements[upsertIndex] = {
+      ...brokenStatements[upsertIndex],
+      sql: brokenStatements[upsertIndex].sql.replace(
+        /INSERT INTO videos\b/i,
+        "INSERT INTO nonexistent_test_videos",
+      ),
+    };
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(async () => {
+      const prepared = brokenStatements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+      await db.batch(prepared);
+    }, /no such table|nonexistent_test_videos/i);
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+    assert.equal(after.syncState[0].revision, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
