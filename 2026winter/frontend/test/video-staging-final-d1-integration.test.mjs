@@ -857,3 +857,138 @@ test("final executor rejects oversized collections without writes", async () => 
     await mf.dispose();
   }
 });
+
+const CONCURRENT_RUN_ID = "d4976aa3-786f-43d9-a80c-ea1c4050b9a7";
+
+/**
+ * Prepare an additional verified collection.
+ *
+ * The first run is created separately using
+ * createFinalCommitFixtures().
+ *
+ * Both collections share the same sync revision
+ * for the same participation category.
+ */
+async function createConcurrentStagingRun(db, runId, videos) {
+  const ids = videos.map((video) => video.contentId).sort();
+
+  const fingerprint = await sha256(JSON.stringify(ids));
+
+  await db
+    .prepare(
+      `INSERT INTO video_sync_staging_runs
+       (
+         run_id,
+         status,
+         source,
+         collected_at,
+         expected_video_count,
+         expected_chunk_count,
+         video_ids_sha256
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(runId, STATUS, "niconico", COLLECTED_AT, videos.length, 1, fingerprint)
+    .run();
+
+  await stageVideoChunk(db, {
+    runId,
+    chunkIndex: 0,
+    videos,
+  });
+
+  await markStagedCollectionVerified(db, runId);
+
+  return fingerprint;
+}
+
+function prepareCommitStatements(db, commit) {
+  return commit.statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+}
+
+test("rejects concurrent final commits using the same run ID", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    // Both attempts are constructed from revision 0.
+    const first = buildStagingFinalCommitBatch(snapshot, 0);
+
+    const second = buildStagingFinalCommitBatch(snapshot, 0);
+
+    const results = await Promise.allSettled([
+      db.batch(prepareCommitStatements(db, first)),
+      db.batch(prepareCommitStatements(db, second)),
+    ]);
+
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+
+    assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.videos.length, 2);
+    assert.equal(state.completedRuns.length, 1);
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.stagingRuns[0].state, "committed");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("prevents two distinct runs from committing the same revision", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    await createConcurrentStagingRun(db, CONCURRENT_RUN_ID, [createVideo(3)]);
+
+    const firstSnapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    const secondSnapshot = await loadVerifiedStagingSnapshot(db, CONCURRENT_RUN_ID);
+
+    // Both batches intentionally use the same
+    // synchronization revision.
+    //
+    // The first successful transaction advances
+    // the revision. The second must fail its guard.
+    const first = buildStagingFinalCommitBatch(firstSnapshot, 0);
+
+    const second = buildStagingFinalCommitBatch(secondSnapshot, 0);
+
+    const results = await Promise.allSettled([
+      db.batch(prepareCommitStatements(db, first)),
+      db.batch(prepareCommitStatements(db, second)),
+    ]);
+
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+
+    assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.completedRuns.length, 1);
+
+    // Depending on which transaction wins,
+    // either two videos or one video is committed.
+    assert.ok(state.videos.length === 1 || state.videos.length === 2);
+
+    const committedRuns = state.stagingRuns.filter((run) => run.state === "committed");
+
+    const verifiedRuns = state.stagingRuns.filter((run) => run.state === "verified");
+
+    assert.equal(committedRuns.length, 1);
+    assert.equal(verifiedRuns.length, 1);
+
+    // The completed-run registry must identify
+    // precisely the staging run that committed.
+    assert.equal(state.completedRuns[0].run_id, committedRuns[0].run_id);
+  } finally {
+    await mf.dispose();
+  }
+});
