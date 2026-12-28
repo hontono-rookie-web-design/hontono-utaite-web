@@ -1,10 +1,13 @@
 """BE3: Split a verified collection into safe transport chunks.
+BE3: 検証済みの収集データを安全に転送できるチャンクに分割する。
 
 This module performs no HTTP requests and no database writes.
+HTTP リクエストもデータベースへの書き込みも行わない。
 
 Chunks are transport units, NOT independent sync runs.
-They must be staged and verified as one collection before
-any future synchronization is committed.
+チャンクは転送単位であり、独立した同期実行ではない。
+They must be staged and verified as one collection before any future synchronization is committed.
+今後同期をコミットする前に、全チャンクを一つの収集データとしてステージングし、検証すること。
 """
 
 import hashlib
@@ -16,14 +19,18 @@ from lib.verified_niconico import VerifiedCollection
 MAX_VIDEOS_PER_CHUNK = 1000
 
 # Leave room for the eventual HTTP request envelope.
+# 後で HTTP リクエストのエンベロープを追加する余地を残す。
 # The existing Worker body limit is 1 MiB.
+# 現在の Worker の本文サイズ上限は 1 MiB。
 MAX_CHUNK_JSON_BYTES = 900 * 1024
 
 EMPTY_WRAPPER_BYTES = len(b'{"videos":[]}')
 
 
 class VideoChunkError(ValueError):
-    """A verified collection cannot be safely chunked."""
+    """A verified collection cannot be safely chunked.
+    検証済みの収集データを安全にチャンク分割できない。
+    """
 
 
 @dataclass(frozen=True)
@@ -63,7 +70,9 @@ def _encoded_video_size(video: dict) -> int:
 def build_video_chunks(
     collection: VerifiedCollection,
 ) -> ChunkedVideoCollection:
-    """Build size-limited chunks from a verified collection."""
+    """Build size-limited chunks from a verified collection.
+    検証済みの収集データからサイズ制限内のチャンクを作成する。
+    """
 
     if not isinstance(collection, VerifiedCollection):
         raise VideoChunkError("A VerifiedCollection is required")
@@ -100,6 +109,7 @@ def build_video_chunks(
             raise VideoChunkError(f"Video {video_id} exceeds the chunk size limit")
 
         # Add one byte for the comma between array elements.
+        # 配列要素間のカンマ分として 1 バイト加算する。
         additional_bytes = video_bytes + (1 if current else 0)
 
         if current and (
@@ -130,6 +140,7 @@ def build_video_chunks(
         )
 
     # Canonical ID list provides a stable collection fingerprint.
+    # 正規化した ID リストから安定した収集データのフィンガープリントを得る。
     canonical_ids = json.dumps(
         sorted(seen_ids),
         ensure_ascii=False,

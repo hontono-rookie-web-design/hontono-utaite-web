@@ -1,10 +1,12 @@
 /**
  * BE3: Read and verify a frozen staging collection.
+ * BE3: 変更を禁止したステージングデータを読み取り、検証する。
  *
  * Read-only. Does not authorize or execute a sync.
+ * 読み取り専用で、同期の許可や実行は行わない。
  *
- * Checks the manifest, chunk hashes, video positions,
- * video identities and staging revision.
+ * Checks the manifest, chunk hashes, video positions, video identities and staging revision.
+ * マニフェスト、チャンクのハッシュ、動画の位置と識別情報、ステージングリビジョンを確認する。
  */
 
 import type { StagedCollectionVerification } from "./video-staging-verification.ts";
@@ -55,12 +57,13 @@ async function sha256(value: string): Promise<string> {
 
 /**
  * Load a complete, verified collection from D1.
+ * 完全な検証済み収集データを D1 から読み込む。
  *
- * Staging triggers must prohibit changes to the
- * collection after it becomes verified.
+ * Staging triggers must prohibit changes to the collection after it becomes verified.
+ * 検証済みになった収集データの変更はステージングのトリガーで禁止すること。
  *
- * The resulting verification object is intended
- * for the guarded final registration statement.
+ * The resulting verification object is intended for the guarded final registration statement.
+ * 検証結果のオブジェクトはガード付きの最終登録文で使用する想定。
  */
 export async function loadVerifiedStagingSnapshot(
   database: SnapshotDatabase,

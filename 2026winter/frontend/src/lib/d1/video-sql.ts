@@ -1,7 +1,9 @@
 /**
  * BE3: Build parameterized D1 video upsert statements.
+ * BE3: D1 用にパラメータ化した動画の UPSERT 文を構築する。
  *
  * SQL generation only. No database access.
+ * SQL の生成のみを行い、データベースにはアクセスしない。
  */
 
 import type { VideoSyncItem } from "./video-sync";

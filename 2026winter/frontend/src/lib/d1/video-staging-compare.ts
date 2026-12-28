@@ -1,10 +1,12 @@
 /**
  * BE3: Compare a proposed chunk with D1 staging data.
+ * BE3: 受け取ったチャンクを D1 のステージングデータと比較する。
  *
  * Read-only. Never inserts, updates, or deletes records.
+ * 読み取り専用で、レコードの挿入・更新・削除は行わない。
  *
- * An identical result requires the stored chunk metadata
- * and every ordered video payload to match.
+ * An identical result requires the stored chunk metadata and every ordered video payload to match.
+ * 同一と判定するには保存済みのチャンクメタデータと全動画のペイロードが順序も含めて一致する必要がある。
  */
 
 import type { StagingChunk } from "./video-staging.ts";
@@ -37,17 +39,19 @@ async function sha256(value: string): Promise<string> {
 
 /**
  * Compare a proposed chunk with the stored records.
+ * 受け取ったチャンクを保存済みレコードと比較する。
  *
- * "missing" means the run exists but this chunk has
- * not yet been staged.
+ * "missing" means the run exists but this chunk has not yet been staged.
+ * "missing" は実行記録が存在し、このチャンクが未登録であることを示す。
  *
  * "identical" means every ordered video record matches.
+ * "identical" は全動画レコードが順序も含めて一致することを示す。
  *
- * "conflict" means existing records differ or are
- * inconsistent with their stored metadata.
+ * "conflict" means existing records differ or are inconsistent with their stored metadata.
+ * "conflict" は既存レコードが異なるか、保存済みメタデータと整合しないことを示す。
  *
- * Closed collections reject comparisons intended for
- * upload retries.
+ * Closed collections reject comparisons intended for upload retries.
+ * 受付終了後の収集データでは再アップロード用の比較を拒否する。
  */
 export async function compareStagedVideoChunk(
   database: ComparisonDatabase,
@@ -205,8 +209,8 @@ export async function compareStagedVideoChunk(
     actualPayloads.push(row.payload_json);
   }
 
-  // Check the stored checksum against the actual records,
-  // not merely against the incoming request.
+  // Check the stored checksum against the actual records, not merely against the incoming request.
+  // 保存済みチェックサムを受信リクエストだけでなく実際のレコードとも照合する。
   const actualChecksum = await sha256(`[${actualPayloads.join(",")}]`);
 
   if (actualChecksum !== chunk.chunk_sha256) {

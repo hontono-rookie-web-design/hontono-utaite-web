@@ -1,7 +1,10 @@
 
 -- BE3: Initial video table for Cloudflare D1.
+-- BE3: Cloudflare D1 の初期動画テーブル。
 -- This schema preserves the existing 2026winter video_list columns.
+-- 既存の 2026winter の video_list の列を維持する。
 -- This is an initial proof of concept, not the finalized multi-event schema.
+-- 初期の概念実証であり、複数イベント対応の最終スキーマではない。
 
 CREATE TABLE IF NOT EXISTS videos (
     video_id TEXT PRIMARY KEY,

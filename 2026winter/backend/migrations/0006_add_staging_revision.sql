@@ -1,19 +1,21 @@
 
 -- BE3: Track staged collection mutations.
+-- BE3: ステージング済み収集データの変更を追跡する。
 --
--- The staging revision increases whenever chunk metadata
--- or video records are inserted, updated, or deleted.
+-- The staging revision increases whenever chunk metadata or video records are inserted, updated, or deleted.
+-- チャンクのメタデータや動画レコードの挿入・更新・削除のたびにステージングリビジョンを増やす。
 --
 -- Mutations are rejected after the run leaves 'pending'.
--- The future verified-state transition will compare the
--- current revision with the revision that was verified.
+-- 実行状態が 'pending' から変わった後は変更を拒否する。
+-- The future verified-state transition will compare the current revision with the revision that was verified.
+-- 今後の verified への遷移時に現在のリビジョンと検証時のリビジョンを比較する。
 
 ALTER TABLE video_sync_staging_runs
 ADD COLUMN staging_revision INTEGER NOT NULL DEFAULT 0
 CHECK (staging_revision >= 0);
 
--- Collection identity and declared totals must remain
--- immutable after registration.
+-- Collection identity and declared totals must remain immutable after registration.
+-- 登録後は収集データの識別情報と申告した合計件数を変更できないようにする。
 
 CREATE TRIGGER staging_run_metadata_immutable
 BEFORE UPDATE OF
@@ -33,6 +35,7 @@ BEGIN
 END;
 
 -- Chunk metadata mutations.
+-- チャンクのメタデータの変更。
 
 CREATE TRIGGER staging_chunk_insert_revision
 AFTER INSERT ON video_sync_staging_chunks
@@ -75,6 +78,7 @@ BEGIN
 END;
 
 -- Individual video mutations.
+-- 個々の動画の変更。
 
 CREATE TRIGGER staging_video_insert_revision
 AFTER INSERT ON video_sync_staging_videos

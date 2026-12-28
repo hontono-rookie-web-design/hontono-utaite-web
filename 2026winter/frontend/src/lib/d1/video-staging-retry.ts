@@ -1,11 +1,12 @@
 /**
  * BE3: Idempotent staging chunk uploads.
+ * BE3: ステージング用チャンクの冪等なアップロード。
  *
- * First attempt an atomic insert. If it fails,
- * inspect the stored chunk before deciding whether
- * the upload was already completed.
+ * First attempt an atomic insert. If it fails, inspect the stored chunk before deciding whether the upload was already completed.
+ * まずアトミックな挿入を試み、失敗時は保存済みチャンクを確認してアップロード済みか判定する。
  *
  * Never modifies the main videos table.
+ * メインの videos テーブルは変更しない。
  */
 
 import { stageVideoChunk, type StagingChunk } from "./video-staging.ts";
@@ -41,20 +42,30 @@ export class StagingChunkConflictError extends Error {
 
 /**
  * Upload a chunk with safe retry handling.
+ * 再試行を安全に処理しながらチャンクをアップロードする。
  *
  * Successful insertion:
- *   return "inserted".
+ * 挿入成功時：
+ * return "inserted".
+ * "inserted" を返す。
  *
  * Failed insertion with identical stored data:
- *   return "already_received".
+ * 挿入に失敗し、保存済みデータが一致する場合：
+ * return "already_received".
+ * "already_received" を返す。
  *
  * Conflicting stored data:
- *   throw StagingChunkConflictError.
+ * 保存済みデータが競合する場合：
+ * throw StagingChunkConflictError.
+ * StagingChunkConflictError を送出する。
  *
  * No stored chunk:
- *   propagate the original insertion error.
+ * 保存済みチャンクがない場合：
+ * propagate the original insertion error.
+ * 元の挿入エラーを伝播させる。
  *
  * This function does not retry HTTP requests.
+ * この関数は HTTP リクエストを再試行しない。
  */
 export async function uploadStagingChunk(
   database: RetryDatabase,
@@ -70,11 +81,11 @@ export async function uploadStagingChunk(
       outcome: "inserted",
     };
   } catch (originalError) {
-    // An insertion error does not necessarily mean
-    // the database transaction failed to commit.
+    // An insertion error does not necessarily mean the database transaction failed to commit.
+    // 挿入エラーが発生してもデータベースのトランザクションがコミットに失敗したとは限らない。
     //
-    // Compare actual stored records before reporting
-    // a retry as successful.
+    // Compare actual stored records before reporting a retry as successful.
+    // 再試行の成功を報告する前に実際の保存済みレコードを比較する。
     const comparison = await compareStagedVideoChunk(database, input);
 
     if (comparison === "identical") {
@@ -90,8 +101,8 @@ export async function uploadStagingChunk(
       throw new StagingChunkConflictError();
     }
 
-    // The chunk is still missing. Do not pretend
-    // the failed upload succeeded.
+    // The chunk is still missing. Do not pretend the failed upload succeeded.
+    // チャンクは依然として存在しないため、失敗したアップロードを成功扱いしない。
     throw originalError;
   }
 }

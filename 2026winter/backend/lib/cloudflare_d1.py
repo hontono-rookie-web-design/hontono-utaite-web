@@ -1,10 +1,14 @@
-"""Cloudflare D1 REST API client for backend scripts."""
+"""Cloudflare D1 REST API client for backend scripts.
+バックエンドスクリプト用の Cloudflare D1 REST API クライアント。
+"""
 
 import requests
 
 
 class CloudflareD1Client:
-    """Communicate with Cloudflare D1 through its REST API."""
+    """Communicate with Cloudflare D1 through its REST API.
+    REST API 経由で Cloudflare D1 と通信する。
+    """
 
     def __init__(
         self,
@@ -26,7 +30,9 @@ class CloudflareD1Client:
         sql: str,
         params: list | None = None,
     ) -> list[dict]:
-        """Execute a parameterized SQL query."""
+        """Execute a parameterized SQL query.
+        パラメータ化した SQL クエリを実行する。
+        """
         response = requests.post(
             self.url,
             headers={
@@ -58,8 +64,10 @@ def fetch_videos(
     status: str | None = None,
 ) -> list[dict]:
     """Fetch videos from Cloudflare D1.
+    Cloudflare D1 から動画を取得する。
 
     Returns the same list[dict] structure as the local SQLite client.
+    ローカルの SQLite クライアントと同じ list[dict] 構造を返す。
     """
     if status is None:
         return client.query("SELECT * FROM videos ORDER BY video_id")

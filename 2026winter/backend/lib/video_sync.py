@@ -1,4 +1,6 @@
-"""Prepare safe SQL statements for D1 video synchronization."""
+"""Prepare safe SQL statements for D1 video synchronization.
+D1 の動画同期用に安全な SQL 文を準備する。
+"""
 
 METADATA_COLUMNS = (
     "title",
@@ -20,9 +22,12 @@ METADATA_COLUMNS = (
 
 def build_video_upserts(videos: list[dict]) -> list[dict]:
     """Build parameterized SQL statements without executing them.
+    パラメータ化した SQL 文を生成し、実行はしない。
 
     Existing grouping and ranking fields are preserved.
+    既存のグループ分けと順位のフィールドを保持する。
     Previously deleted videos are restored when fetched again.
+    削除済みの動画は再取得時に復元する。
     """
     statements = []
     seen_ids = set()
@@ -75,8 +80,10 @@ def build_scoped_deletion(
     fetched_ids: list[str],
 ) -> dict:
     """Prepare a scoped deletion statement without executing it.
+    対象範囲を限定した削除文を準備し、実行はしない。
 
     Empty results are rejected to avoid accidental mass deletion.
+    誤った大量削除を防ぐため空の結果を拒否する。
     """
     if not status or not status.strip():
         raise ValueError("status is required")
@@ -113,7 +120,9 @@ def validate_sync_safety(
     fetch_complete: bool,
     max_deletion_ratio: float = 0.2,
 ) -> None:
-    """Validate a video fetch before generating deletion statements."""
+    """Validate a video fetch before generating deletion statements.
+    削除文を生成する前に動画の取得結果を検証する。
+    """
     if not fetch_complete:
         raise ValueError("Video fetch is incomplete")
 
@@ -158,9 +167,12 @@ def build_video_sync_plan(
     max_deletion_ratio: float = 0.2,
 ) -> list[dict]:
     """Prepare a validated video synchronization batch.
+    検証済みの動画同期バッチを準備する。
 
     All validation must succeed before returning SQL statements.
+    すべての検証に成功した場合のみ SQL 文を返す。
     The caller must execute the complete batch atomically.
+    呼び出し元はバッチ全体をアトミックに実行すること。
     """
     if not isinstance(status, str) or not status.strip():
         raise ValueError("status is required")
@@ -174,9 +186,11 @@ def build_video_sync_plan(
         raise ValueError("Video status does not match sync scope")
 
     # Validate metadata and reject invalid or duplicate video IDs.
+    # メタデータを検証し、不正または重複した動画 ID を拒否する。
     upserts = build_video_upserts(videos)
 
     # Reject incomplete fetches and excessive deletions.
+    # 不完全な取得結果と過剰な削除を拒否する。
     validate_sync_safety(
         fetched_ids,
         existing_ids,

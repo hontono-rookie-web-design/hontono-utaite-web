@@ -1,10 +1,12 @@
 /**
  * BE3: Inspect the current state of a staged collection.
+ * BE3: ステージング済みの収集データの現在の状態を確認する。
  *
  * Used to support safe retries after lost responses.
+ * 応答が失われた後の安全な再試行に使用する。
  *
- * This module is read-only and does not authorize
- * uploading, verification, or synchronization.
+ * This module is read-only and does not authorize uploading, verification, or synchronization.
+ * このモジュールは読み取り専用で、アップロード、検証、同期の許可は行わない。
  */
 
 interface PreparedStatement {
@@ -43,9 +45,10 @@ function requireNonNegativeInteger(value: unknown, field: string): number {
 
 /**
  * Return the staging status for a run.
+ * 指定した実行のステージング状態を返す。
  *
- * null means the run does not exist in the staging
- * registry. It does not prove the run was never processed.
+ * null means the run does not exist in the staging registry. It does not prove the run was never processed.
+ * null はステージングレジストリに実行記録がないことを示す。未処理である証明にはならない。
  */
 export async function getStagingRunStatus(
   database: StatusDatabase,

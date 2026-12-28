@@ -1,7 +1,10 @@
 """BE3: Verified Niconico Snapshot Search collection.
+BE3: ニコニコのスナップショット検索結果を検証しながら収集する。
 
 This collector checks pagination consistency and video IDs.
+ページ間の整合性と動画 ID を確認する。
 It does not authorize deletion of missing videos.
+取得できなかった動画の削除は許可しない。
 """
 
 from dataclasses import dataclass
@@ -29,7 +32,9 @@ FIELDS = [
 
 
 class IncompleteCollectionError(RuntimeError):
-    """The search result could not be verified as complete."""
+    """The search result could not be verified as complete.
+    検索結果が完全であることを確認できなかった。
+    """
 
 
 @dataclass
@@ -44,8 +49,10 @@ def fetch_verified_videos(
     limit: int = 100,
 ) -> VerifiedCollection:
     """Collect all pages and verify their consistency.
+    全ページを収集し、整合性を検証する。
 
     HTTP and JSON errors propagate to the caller.
+    HTTP と JSON のエラーは呼び出し元に伝播する。
     """
     if not isinstance(tag, str) or not tag.strip():
         raise ValueError("Tag must not be empty")

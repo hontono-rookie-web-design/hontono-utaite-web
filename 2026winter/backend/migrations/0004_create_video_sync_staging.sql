@@ -1,12 +1,16 @@
 
 -- BE3: Temporary staging for verified Niconico collections.
+-- BE3: 検証済みのニコニコの収集データを一時的にステージングする。
 --
 -- Staging never modifies the production videos table.
--- A staged collection is not automatically authorized
--- for synchronization or deletion.
+-- ステージングでは本番の videos テーブルを変更しない。
+-- A staged collection is not automatically authorized for synchronization or deletion.
+-- ステージングだけでは収集データの同期や削除は許可されない。
 --
 -- run_id identifies one complete collection.
+-- run_id は一回分の収集データ全体を識別する。
 -- chunk_index is zero-based.
+-- chunk_index は 0 始まり。
 
 CREATE TABLE IF NOT EXISTS video_sync_staging_runs (
     run_id TEXT PRIMARY KEY NOT NULL,
@@ -26,8 +30,9 @@ CREATE TABLE IF NOT EXISTS video_sync_staging_runs (
 );
 
 -- Each chunk has a unique index within its collection.
--- Its checksum and count will be checked against the
--- uploaded video records by a later verification step.
+-- チャンクのインデックスは収集データ内で一意とする。
+-- Its checksum and count will be checked against the uploaded video records by a later verification step.
+-- 後続の検証でチェックサムと件数をアップロード済みの動画レコードと照合する。
 
 CREATE TABLE IF NOT EXISTS video_sync_staging_chunks (
     run_id TEXT NOT NULL,
@@ -46,11 +51,13 @@ CREATE TABLE IF NOT EXISTS video_sync_staging_chunks (
         ON DELETE CASCADE
 );
 
--- Store each video separately so the database can reject
--- duplicate video IDs across different chunks of one run.
+-- Store each video separately so the database can reject duplicate video IDs across different chunks of one run.
+-- 同一実行内のチャンク間で動画 ID の重複を DB が拒否できるよう、動画ごとに保存する。
 --
 -- payload_json will contain the individual video metadata.
+-- payload_json に各動画のメタデータを格納する。
 -- Schema validation is handled by the application.
+-- スキーマはアプリケーション側で検証する。
 
 CREATE TABLE IF NOT EXISTS video_sync_staging_videos (
     run_id TEXT NOT NULL,

@@ -1,7 +1,9 @@
 /**
  * BE3: Read-only preview of video synchronization changes.
+ * BE3: 動画同期による変更の読み取り専用プレビュー。
  *
  * No database writes are performed.
+ * データベースには書き込まない。
  */
 
 import { validateVideoSyncPayload } from "./video-sync.ts";

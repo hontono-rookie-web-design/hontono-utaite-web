@@ -1,14 +1,15 @@
 /**
  * BE3: Read-only final synchronization retry inspection.
+ * BE3: 最終同期の再試行に向けた読み取り専用の確認。
  *
- * Checks both the staging registry and completed-run
- * registry in one database query.
+ * Checks both the staging registry and completed-run registry in one database query.
+ * 一つのクエリでステージングと完了済み実行の両レジストリを確認する。
  *
  * Does not execute synchronization or modify D1.
+ * 同期の実行や D1 の変更は行わない。
  *
- * A committed result establishes consistency between
- * the two stored registries. It does not independently
- * authenticate an external retry request.
+ * A committed result establishes consistency between the two stored registries. It does not independently authenticate an external retry request.
+ * committed は保存済みの両レジストリの整合性を示す。外部からの再試行リクエストを単独で認証するものではない。
  */
 
 interface PreparedStatement {
@@ -46,16 +47,16 @@ function fail(message: string): never {
 
 /**
  * Inspect the stored outcome of a synchronization run.
+ * 保存された同期実行結果を確認する。
  *
  * The single SELECT obtains both registries together.
+ * 一つの SELECT で両レジストリをまとめて取得する。
  *
- * "verified" means the completed-run registry does
- * not contain this run. It is NOT an authorization
- * to execute the synchronization immediately.
+ * "verified" means the completed-run registry does not contain this run. It is NOT an authorization to execute the synchronization immediately.
+ * "verified" は完了済み実行レジストリにこの実行がないことを示す。即時の同期実行を許可するものではない。
  *
- * "committed" requires a matching completed-run row
- * with a matching source, status, collection timestamp,
- * fingerprint and video count.
+ * "committed" requires a matching completed-run row with a matching source, status, collection timestamp, fingerprint and video count.
+ * "committed" にはソース、ステータス、収集日時、フィンガープリント、動画件数が一致する完了済み実行行が必要。
  */
 export async function inspectFinalSyncRetry(
   database: RetryDatabase,
@@ -155,14 +156,14 @@ export async function inspectFinalSyncRetry(
     };
   }
 
-  // Completed records must correspond to committed
-  // staging collections, never pending or verified ones.
+  // Completed records must correspond to committed staging collections, never pending or verified ones.
+  // 完了レコードは committed のステージングデータにのみ対応し、pending や verified には対応しないこと。
   if (row.staging_state !== "committed") {
     return fail("Completed synchronization has uncommitted staging");
   }
 
-  // A historical completed run without fingerprint
-  // metadata cannot establish safe retry identity.
+  // A historical completed run without fingerprint metadata cannot establish safe retry identity.
+  // フィンガープリント情報がない過去の完了済み実行では再試行対象の同一性を安全に確認できない。
   if (
     row.completed_run_id !== runId ||
     row.completed_source !== row.staging_source ||

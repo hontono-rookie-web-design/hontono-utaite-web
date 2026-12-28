@@ -1,7 +1,9 @@
 /**
  * BE3: Read-only verification of a staged video collection.
+ * BE3: ステージング済みの動画収集データの読み取り専用検証。
  *
  * Does not change staging state or write to videos.
+ * ステージング状態の変更も videos への書き込みも行わない。
  */
 
 interface PreparedStatement {
@@ -61,9 +63,10 @@ function requireInteger(value: unknown, description: string): number {
 
 /**
  * Verify all staged chunks and their video records.
+ * ステージング済みの全チャンクと各動画レコードを検証する。
  *
- * Video records are reconstructed using their explicit
- * video_index values rather than SQLite row ordering.
+ * Video records are reconstructed using their explicit video_index values rather than SQLite row ordering.
+ * 動画レコードは SQLite の行順に依存せず、明示された video_index の値で復元する。
  */
 export async function verifyStagedVideoCollection(
   database: ReadDatabase,
@@ -238,8 +241,8 @@ export async function verifyStagedVideoCollection(
 
     const items = videosByChunk.get(index) ?? [];
 
-    // All video positions must be consecutive,
-    // beginning at zero for each chunk.
+    // All video positions must be consecutive, beginning at zero for each chunk.
+    // 動画の位置はチャンクごとに 0 から始まる連番であること。
     for (let videoIndex = 0; videoIndex < items.length; videoIndex++) {
       if (items[videoIndex].videoIndex !== videoIndex) {
         throw new StagingVerificationError("Missing or unexpected staged video index");
@@ -270,8 +273,9 @@ export async function verifyStagedVideoCollection(
   }
 
   // Matches the Python manifest for ordinary ASCII IDs:
-  // json.dumps(sorted(ids), ensure_ascii=False,
-  //            separators=(",", ":"))
+  // 通常の ASCII ID では Python のマニフェストと一致する。
+  // json.dumps(sorted(ids), ensure_ascii=False, separators=(",", ":"))
+  // Python での表現は json.dumps(sorted(ids), ensure_ascii=False, separators=(",", ":"))。
   const canonicalIds = JSON.stringify([...allVideoIds].sort());
 
   const actualFingerprint = await sha256(canonicalIds);

@@ -1,8 +1,11 @@
 /**
  * BE3: Safely read JSON bodies for the internal sync API.
+ * BE3: 内部同期 API の JSON 本文を安全に読み取る。
  *
  * Authentication must happen before calling this function.
+ * この関数を呼び出す前に認証を済ませること。
  * No D1 operations are performed here.
+ * ここでは D1 を操作しない。
  */
 
 export const MAX_VIDEO_SYNC_BODY_BYTES = 1024 * 1024;

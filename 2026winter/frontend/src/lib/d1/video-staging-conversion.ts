@@ -1,10 +1,12 @@
 /**
  * BE3: Convert staged Niconico records to D1 video fields.
+ * BE3: ステージング済みのニコニコのレコードを D1 の動画フィールドに変換する。
  *
- * The staged records must already be collected, enriched,
- * and classified by the trusted Python backend.
+ * The staged records must already be collected, enriched, and classified by the trusted Python backend.
+ * ステージング済みレコードは信頼できる Python バックエンドで収集・情報補完・分類済みであること。
  *
  * Does not read or write the database.
+ * データベースの読み書きは行わない。
  */
 
 export interface ConvertedStagingVideo {
@@ -70,9 +72,12 @@ function optionalString(value: unknown, field: string): string | null {
 
 /**
  * Convert one enriched and classified Niconico video.
+ * 情報補完・分類済みのニコニコ動画を 1 件変換する。
  *
  * The caller supplies the collection's trusted status.
+ * 呼び出し元が収集データの信頼できるステータスを指定する。
  * An individual record cannot silently change category.
+ * 個別レコードによる暗黙の区分変更は許可しない。
  */
 export function convertStagedNiconicoVideo(input: unknown, status: string): ConvertedStagingVideo {
   const video = requireRecord(input);
@@ -135,6 +140,7 @@ export function convertStagedNiconicoVideo(input: unknown, status: string): Conv
     duration_time: requireCount(video.lengthSeconds, "duration"),
     view_count: requireCount(video.viewCounter, "view count"),
     // Matches the existing Python build_row fallback.
+    // 既存の Python の build_row と同じフォールバックを使う。
     like_count: requireCount(video.likeCounter ?? 0, "like count"),
     comment_count: requireCount(video.commentCounter, "comment count"),
     mylist_count: requireCount(video.mylistCounter, "mylist count"),
@@ -147,9 +153,10 @@ export function convertStagedNiconicoVideo(input: unknown, status: string): Conv
 
 /**
  * Convert all videos for a collection.
+ * 収集データの全動画を変換する。
  *
- * Rejects duplicate IDs rather than silently
- * overwriting records.
+ * Rejects duplicate IDs rather than silently overwriting records.
+ * ID が重複した場合はレコードを暗黙に上書きせず拒否する。
  */
 export function convertStagedNiconicoVideos(
   inputs: unknown[],

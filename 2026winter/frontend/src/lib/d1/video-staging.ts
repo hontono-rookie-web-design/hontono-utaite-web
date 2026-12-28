@@ -1,11 +1,13 @@
 
 /**
  * BE3: Stage one Niconico collection chunk in D1.
+ * BE3: ニコニコの収集データの 1 チャンクを D1 にステージングする。
  *
- * The collection run must already exist in
- * video_sync_staging_runs.
+ * The collection run must already exist in video_sync_staging_runs.
+ * 収集の実行記録が video_sync_staging_runs にあらかじめ存在する必要がある。
  *
  * This module never modifies the main videos table.
+ * このモジュールはメインの videos テーブルを変更しない。
  */
 
 interface PreparedStatement {
@@ -56,9 +58,10 @@ async function sha256(value: string): Promise<string> {
 
 /**
  * Insert one chunk and all its videos in a single batch.
+ * 一つのバッチで 1 チャンクとその全動画を挿入する。
  *
- * Repeated uploads fail rather than silently overwriting
- * previously staged data.
+ * Repeated uploads fail rather than silently overwriting previously staged data.
+ * 再アップロード時はステージング済みのデータを暗黙に上書きせず、処理を失敗させる。
  */
 export async function stageVideoChunk(
   database: StagingDatabase,
@@ -126,8 +129,8 @@ export async function stageVideoChunk(
     });
   }
 
-  // Measure the complete chunk records, including JSON
-  // punctuation and UTF-8 multibyte characters.
+  // Measure the complete chunk records, including JSON punctuation and UTF-8 multibyte characters.
+  // JSON の区切り記号や UTF-8 のマルチバイト文字も含め、チャンクのレコード全体を計測する。
   const canonicalJson = `[${serializedVideos
     .map((video) => video.payloadJson)
     .join(",")}]`;
@@ -145,10 +148,12 @@ export async function stageVideoChunk(
   const prepared: PreparedStatement[] = [];
 
   // Only an existing pending collection may receive chunks.
+  // 既存の pending 状態の収集データのみチャンクを受け付ける。
   // This condition executes inside the batch.
+  // この条件はバッチ内で評価する。
   //
-  // If the INSERT creates no row, subsequent video inserts
-  // must fail their foreign-key constraint.
+  // If the INSERT creates no row, subsequent video inserts must fail their foreign-key constraint.
+  // INSERT で行が作成されなければ後続の動画挿入は外部キー制約違反で失敗する必要がある。
   prepared.push(
     database
       .prepare(
@@ -172,7 +177,9 @@ export async function stageVideoChunk(
   );
 
   // Store explicit positions within the chunk.
+  // チャンク内の位置を明示的に保存する。
   // Each chunk starts at video_index = 0.
+  // 各チャンクは video_index = 0 から始まる。
   for (
     let videoIndex = 0;
     videoIndex < serializedVideos.length;
@@ -205,8 +212,8 @@ export async function stageVideoChunk(
     );
   }
 
-  // The staging chunk, all video records, and all database
-  // constraints execute in one atomic transaction.
+  // The staging chunk, all video records, and all database constraints execute in one atomic transaction.
+  // チャンクと全動画レコードのステージング、全 DB 制約のチェックを一つのアトミックなトランザクションで行う。
   await database.batch(prepared);
 
   return {

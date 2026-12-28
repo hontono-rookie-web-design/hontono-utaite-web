@@ -1,7 +1,10 @@
 """Database access helpers for the BE3 D1 migration.
+BE3 の D1 移行用データベースアクセスヘルパー。
 
 The initial implementation uses SQLite for local testing.
+初期実装ではローカルテストに SQLite を使用する。
 Remote Cloudflare D1 access will be implemented separately.
+リモートの Cloudflare D1 へのアクセスは別途実装する。
 """
 
 import sqlite3
@@ -11,7 +14,9 @@ def fetch_videos(
     connection: sqlite3.Connection,
     status: str | None = None,
 ) -> list[dict]:
-    """Fetch video records, optionally filtered by participation status."""
+    """Fetch video records, optionally filtered by participation status.
+    必要に応じて参加ステータスで絞り込み、動画レコードを取得する。
+    """
     connection.row_factory = sqlite3.Row
 
     if status is None:
@@ -29,7 +34,9 @@ def upsert_videos(
     connection: sqlite3.Connection,
     videos: list[dict],
 ) -> None:
-    """Insert or update video metadata without overwriting grouping results."""
+    """Insert or update video metadata without overwriting grouping results.
+    グループ分けの結果を保持して動画メタデータを挿入または更新する。
+    """
     if not videos:
         return
 
@@ -82,9 +89,10 @@ def mark_missing_videos_deleted(
     fetched_ids: list[str],
 ) -> None:
     """Mark missing videos as deleted within the specified category.
+    指定区分内で取得できなかった動画を削除済みにする。
 
-    An empty fetched list is treated as a potentially failed fetch,
-    so no deletion takes place.
+    An empty fetched list is treated as a potentially failed fetch, so no deletion takes place.
+    取得リストが空の場合は取得失敗の可能性があるため削除しない。
     """
     if not fetched_ids:
         return
@@ -108,8 +116,10 @@ def sync_videos(
     status: str,
 ) -> None:
     """Synchronize one participation category atomically.
+    一つの参加区分をアトミックに同期する。
 
     Empty results are rejected to avoid accidental mass deletion.
+    誤った大量削除を防ぐため空の結果を拒否する。
     """
     if not videos:
         raise ValueError("Cannot synchronize an empty video list")

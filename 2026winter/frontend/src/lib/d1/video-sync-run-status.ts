@@ -1,15 +1,19 @@
 /**
  * BE3: Inspect a previously completed video sync run.
+ * BE3: 完了済みの動画同期実行を確認する。
  *
  * Reads the video_sync_runs registry.
+ * video_sync_runs レジストリを読み取る。
  * This module never writes to D1.
+ * このモジュールは D1 に書き込まない。
  *
- * Fingerprint metadata is nullable for compatibility
- * with synchronization runs created before migration 0007.
+ * Fingerprint metadata is nullable for compatibility with synchronization runs created before migration 0007.
+ * マイグレーション 0007 より前の同期実行との互換性のため、フィンガープリント情報に NULL を許可する。
  *
  * IMPORTANT:
- * A matching video-ID fingerprint does not prove that
- * all video metadata is identical.
+ * 重要：
+ * A matching video-ID fingerprint does not prove that all video metadata is identical.
+ * 動画 ID のフィンガープリントが一致しても全動画のメタデータが同一とは限らない。
  */
 
 interface PreparedStatement {
@@ -48,12 +52,13 @@ function isValidTimestamp(value: unknown): value is string {
 
 /**
  * Return a completed synchronization record, if present.
+ * 完了済みの同期レコードがあれば返す。
  *
- * A missing record does not prove that another request
- * is not currently being processed.
+ * A missing record does not prove that another request is not currently being processed.
+ * レコードがなくても別のリクエストが処理中の可能性がある。
  *
- * Legacy records without fingerprint metadata are valid
- * for lookup but cannot establish retry identity.
+ * Legacy records without fingerprint metadata are valid for lookup but cannot establish retry identity.
+ * フィンガープリント情報がない旧レコードは検索できるが、再試行対象の同一性は確認できない。
  */
 export async function getCompletedVideoSyncRun(
   database: RunStatusDatabase,
@@ -102,8 +107,8 @@ export async function getCompletedVideoSyncRun(
   const fingerprint = row.video_ids_sha256;
   const count = row.video_count;
 
-  // Both fields must be absent together for legacy rows,
-  // or present together for fingerprinted rows.
+  // Both fields must be absent together for legacy rows, or present together for fingerprinted rows.
+  // 旧行では両項目とも未設定、フィンガープリント付きの行では両項目とも設定済みであること。
   if ((fingerprint === null) !== (count === null)) {
     throw new Error("Incomplete completed video sync fingerprint metadata");
   }

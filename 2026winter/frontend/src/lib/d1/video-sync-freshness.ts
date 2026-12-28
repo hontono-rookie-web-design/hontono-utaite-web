@@ -1,8 +1,9 @@
 /**
  * BE3: Validate the freshness of a video sync request.
+ * BE3: 動画同期リクエストの鮮度を検証する。
  *
- * This module does not perform replay detection,
- * authenticate callers, or modify D1.
+ * This module does not perform replay detection, authenticate callers, or modify D1.
+ * このモジュールはリプレイ検出、呼び出し元の認証、D1 の変更を行わない。
  */
 
 import type { VideoSyncRequest } from "./video-sync-contract.ts";
