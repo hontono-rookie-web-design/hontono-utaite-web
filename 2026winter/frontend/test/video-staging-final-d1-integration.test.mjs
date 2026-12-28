@@ -992,3 +992,161 @@ test("prevents two distinct runs from committing the same revision", async () =>
     await mf.dispose();
   }
 });
+
+test("concurrent executor calls commit the same run only once", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    // Both callers use the real executor and D1 database.
+    const results = await Promise.allSettled([
+      executeFinalStagingSync(db, RUN_ID),
+      executeFinalStagingSync(db, RUN_ID),
+    ]);
+
+    const successful = results.filter((result) => result.status === "fulfilled");
+
+    // At least one caller must observe a successful
+    // commit. The other may observe already_committed
+    // or a concurrency error.
+    assert.ok(successful.length >= 1);
+
+    for (const result of successful) {
+      assert.equal(result.value.runId, RUN_ID);
+
+      assert.ok(
+        result.value.outcome === "committed" || result.value.outcome === "already_committed",
+      );
+    }
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.videos.length, 2);
+    assert.equal(state.completedRuns.length, 1);
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.stagingRuns[0].state, "committed");
+
+    assert.equal(state.completedRuns[0].run_id, RUN_ID);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+/**
+ * Coordinate two executor calls so that both read
+ * revision 0 before either is allowed to proceed.
+ *
+ * Only the revision SELECT is delayed. All other
+ * operations use the real Miniflare D1 database.
+ *
+ * This is test-only concurrency instrumentation.
+ */
+function createSynchronizedRevisionDatabase(db) {
+  let readers = 0;
+  let releaseReaders;
+
+  const bothRead = new Promise((resolve) => {
+    releaseReaders = resolve;
+  });
+
+  return {
+    get revisionReaders() {
+      return readers;
+    },
+
+    prepare(sql) {
+      if (/^\s*SELECT\s+revision\s+FROM\s+video_sync_state\b/i.test(sql)) {
+        return {
+          bind(...params) {
+            const statement = db.prepare(sql).bind(...params);
+
+            return {
+              async first() {
+                // Perform the real read first.
+                const row = await statement.first();
+
+                readers++;
+
+                // Allow both callers to continue only
+                // after both have read the same revision.
+                if (readers === 2) {
+                  releaseReaders();
+                }
+
+                await bothRead;
+                return row;
+              },
+            };
+          },
+        };
+      }
+
+      return db.prepare(sql);
+    },
+
+    batch(statements) {
+      return db.batch(statements);
+    },
+  };
+}
+
+test("executor revision guards reject competing runs after identical reads", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    await createConcurrentStagingRun(db, CONCURRENT_RUN_ID, [createVideo(3)]);
+
+    const synchronizedDb = createSynchronizedRevisionDatabase(db);
+
+    // Both executors must read revision 0 before
+    // either begins its final transaction.
+    const results = await Promise.allSettled([
+      executeFinalStagingSync(synchronizedDb, RUN_ID),
+      executeFinalStagingSync(synchronizedDb, CONCURRENT_RUN_ID),
+    ]);
+
+    assert.equal(synchronizedDb.revisionReaders, 2);
+
+    const successful = results.filter((result) => result.status === "fulfilled");
+
+    const failed = results.filter((result) => result.status === "rejected");
+
+    // Different runs must not both commit against
+    // the same synchronization revision.
+    assert.equal(successful.length, 1);
+    assert.equal(failed.length, 1);
+
+    assert.equal(successful[0].value.outcome, "committed");
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.completedRuns.length, 1);
+
+    const committedRuns = state.stagingRuns.filter((run) => run.state === "committed");
+
+    const verifiedRuns = state.stagingRuns.filter((run) => run.state === "verified");
+
+    assert.equal(committedRuns.length, 1);
+    assert.equal(verifiedRuns.length, 1);
+
+    // Confirm the winning completed-run record
+    // corresponds to the committed staging run.
+    assert.equal(state.completedRuns[0].run_id, committedRuns[0].run_id);
+
+    assert.equal(successful[0].value.runId, committedRuns[0].run_id);
+
+    // No partial video writes from the failed run.
+    const committedRunId = committedRuns[0].run_id;
+
+    const expectedVideoIds =
+      committedRunId === RUN_ID ? ["sm10000001", "sm10000002"] : ["sm10000003"];
+
+    assert.deepEqual(state.videos.map((video) => video.video_id).sort(), expectedVideoIds);
+  } finally {
+    await mf.dispose();
+  }
+});
