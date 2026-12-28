@@ -1533,3 +1533,552 @@ test("benchmarks a complete 1000-video transaction", async () => {
   assert.equal(result.videos, 1000);
   assert.ok(result.statements > 1000);
 });
+
+test("verifies a complete 1001-video collection across two chunks", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videos = Array.from({ length: 1001 }, (_, index) => createVideo(index));
+
+    // Split the collection into two staging chunks.
+    // Each chunk remains within the 1000-video limit.
+    const chunks = [videos.slice(0, 600), videos.slice(600)];
+
+    assert.deepEqual(
+      chunks.map((chunk) => chunk.length),
+      [600, 401],
+    );
+
+    const fingerprint = await sha256(JSON.stringify(videos.map((video) => video.contentId).sort()));
+
+    await db
+      .prepare(
+        `INSERT INTO video_sync_state
+           (status, revision)
+         VALUES (?, ?)`,
+      )
+      .bind(STATUS, 0)
+      .run();
+
+    await db
+      .prepare(
+        `INSERT INTO video_sync_staging_runs
+           (
+             run_id,
+             status,
+             source,
+             collected_at,
+             expected_video_count,
+             expected_chunk_count,
+             video_ids_sha256
+           )
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(RUN_ID, STATUS, "niconico", COLLECTED_AT, 1001, 2, fingerprint)
+      .run();
+
+    // Stage both chunks under the SAME run ID.
+    for (let index = 0; index < chunks.length; index++) {
+      await stageVideoChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: index,
+        videos: chunks[index],
+      });
+    }
+
+    const verified = await markStagedCollectionVerified(db, RUN_ID);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, 1001);
+    assert.equal(verified.chunkCount, 2);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.videos.length, 1001);
+    assert.equal(snapshot.verification.videoCount, 1001);
+    assert.equal(snapshot.verification.chunkCount, 2);
+    assert.equal(snapshot.verification.videoIdsSha256, fingerprint);
+
+    // Check that no videos disappeared or duplicated
+    // when reconstructing the staged collection.
+    assert.deepEqual(
+      snapshot.videos.map((video) => video.contentId),
+      videos.map((video) => video.contentId),
+    );
+
+    // Confirm that the existing validator can process
+    // the reconstructed collection in bounded groups.
+    const validated = buildValidatedStagingPayloads(snapshot.videos, STATUS);
+
+    assert.equal(validated.videoCount, 1001);
+
+    assert.deepEqual(
+      validated.batches.map((batch) => batch.videos.length),
+      [1000, 1],
+    );
+
+    // The production executor must still reject this
+    // collection until the size safeguard is updated.
+    await assert.rejects(
+      executeFinalStagingSync(db, RUN_ID),
+      /exceeds initial atomic commit limit/,
+    );
+
+    const stored = await db.prepare(`SELECT COUNT(*) AS count FROM videos`).first();
+
+    const staging = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    const completed = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM video_sync_runs`,
+      )
+      .first();
+
+    assert.equal(stored.count, 0);
+    assert.equal(completed.count, 0);
+    assert.equal(staging.state, "verified");
+
+    console.log(
+      "BE3 multi-chunk validation:",
+      JSON.stringify({
+        videos: snapshot.videos.length,
+        stagingChunks: 2,
+        validationBatches: validated.batches.length,
+        committed: false,
+      }),
+    );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rolls back a 500-video transaction when the final transition fails", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videos = Array.from({ length: 500 }, (_, index) => createVideo(index));
+
+    await createFinalCommitFixtures(db, videos);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.videos.length, 500);
+
+    const collection = buildValidatedStagingPayloads(snapshot.videos, snapshot.verification.status);
+
+    const validatedVideos = collection.batches.flatMap((batch) => batch.videos);
+
+    const registration = buildVerifiedVideoSyncRegistration(snapshot.verification);
+
+    const guards = buildRevisionGuards(snapshot.verification.status, 0);
+
+    const upserts = buildVideoUpserts(validatedVideos);
+
+    const transition = buildStagingCommittedTransition(snapshot);
+
+    // Force the final transition to fail.
+    // This statement runs AFTER all 500 upserts.
+    const invalidTransition = {
+      ...transition,
+      params: [...transition.params],
+    };
+
+    invalidTransition.params[3] = "b".repeat(64);
+
+    const statements = [registration, ...guards, ...upserts, invalidTransition];
+
+    assert.equal(upserts.length, 500);
+
+    const before = await readFinalCommitState(db);
+
+    const prepared = statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    const started = performance.now();
+
+    await assert.rejects(db.batch(prepared), /CHECK|constraint|invalid_staging_transition/i);
+
+    const elapsedMs = performance.now() - started;
+
+    const after = await readFinalCommitState(db);
+
+    // Every write must roll back, including:
+    // - completed-run registration
+    // - revision increment
+    // - all 500 video upserts
+    // - staging state transition
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.syncState[0].revision, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+
+    console.log(
+      "BE3 large rollback:",
+      JSON.stringify({
+        videos: 500,
+        statements: statements.length,
+        rollbackVerified: true,
+        executionMs: Number(elapsedMs.toFixed(1)),
+      }),
+    );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("atomically commits a 1200-video collection across three staging chunks", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videos = Array.from({ length: 1200 }, (_, index) => createVideo(index));
+
+    // Use smaller staging chunks rather than
+    // treating each upload as a separate sync.
+    const chunks = [videos.slice(0, 400), videos.slice(400, 800), videos.slice(800)];
+
+    assert.deepEqual(
+      chunks.map((chunk) => chunk.length),
+      [400, 400, 400],
+    );
+
+    const fingerprint = await sha256(JSON.stringify(videos.map((video) => video.contentId).sort()));
+
+    // Initialize the synchronization revision.
+    await db
+      .prepare(
+        `INSERT INTO video_sync_state
+           (status, revision)
+         VALUES (?, ?)`,
+      )
+      .bind(STATUS, 0)
+      .run();
+
+    // Register one logical collection containing
+    // three staging chunks.
+    await db
+      .prepare(
+        `INSERT INTO video_sync_staging_runs
+           (
+             run_id,
+             status,
+             source,
+             collected_at,
+             expected_video_count,
+             expected_chunk_count,
+             video_ids_sha256
+           )
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(RUN_ID, STATUS, "niconico", COLLECTED_AT, videos.length, chunks.length, fingerprint)
+      .run();
+
+    const preparationStarted = performance.now();
+
+    for (let index = 0; index < chunks.length; index++) {
+      await stageVideoChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: index,
+        videos: chunks[index],
+      });
+    }
+
+    const verified = await markStagedCollectionVerified(db, RUN_ID);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, 1200);
+    assert.equal(verified.chunkCount, 3);
+
+    const preparationMs = performance.now() - preparationStarted;
+
+    // Read the actual verified records from D1.
+    const snapshotStarted = performance.now();
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.videos.length, 1200);
+
+    assert.deepEqual(
+      snapshot.videos.map((video) => video.contentId),
+      videos.map((video) => video.contentId),
+    );
+
+    assert.equal(snapshot.verification.videoIdsSha256, fingerprint);
+
+    const collection = buildValidatedStagingPayloads(snapshot.videos, STATUS);
+
+    assert.equal(collection.videoCount, 1200);
+
+    assert.deepEqual(
+      collection.batches.map((batch) => batch.videos.length),
+      [1000, 200],
+    );
+
+    // Assemble the existing guarded SQL without
+    // changing the production 100-video limit.
+    const registration = buildVerifiedVideoSyncRegistration(snapshot.verification);
+
+    const guards = buildRevisionGuards(STATUS, 0);
+
+    const upserts = buildVideoUpserts(collection.batches.flatMap((batch) => batch.videos));
+
+    const transition = buildStagingCommittedTransition(snapshot);
+
+    const statements = [registration, ...guards, ...upserts, transition];
+
+    assert.equal(upserts.length, 1200);
+    assert.ok(guards.length > 0);
+
+    const validationMs = performance.now() - snapshotStarted;
+
+    const prepared = statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    const executionStarted = performance.now();
+
+    // One atomic transaction for the entire collection.
+    await db.batch(prepared);
+
+    const executionMs = performance.now() - executionStarted;
+
+    // Verify all four database outcomes.
+    const stored = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM videos
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .first();
+
+    const revision = await db
+      .prepare(
+        `SELECT revision
+         FROM video_sync_state
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .first();
+
+    const completed = await db
+      .prepare(
+        `SELECT
+           run_id,
+           video_count,
+           video_ids_sha256
+         FROM video_sync_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    const staging = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(stored.count, 1200);
+    assert.equal(revision.revision, 1);
+
+    assert.equal(completed.run_id, RUN_ID);
+    assert.equal(completed.video_count, 1200);
+    assert.equal(completed.video_ids_sha256, fingerprint);
+
+    assert.equal(staging.state, "committed");
+
+    // Confirm no video IDs were duplicated or lost.
+    const distinct = await db
+      .prepare(
+        `SELECT COUNT(DISTINCT video_id) AS count
+         FROM videos
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .first();
+
+    assert.equal(distinct.count, 1200);
+
+    console.log(
+      "BE3 multi-chunk atomic commit:",
+      JSON.stringify({
+        videos: 1200,
+        stagingChunks: chunks.length,
+        validationBatches: collection.batches.length,
+        finalStatements: statements.length,
+        preparationMs: Number(preparationMs.toFixed(1)),
+        validationMs: Number(validationMs.toFixed(1)),
+        executionMs: Number(executionMs.toFixed(1)),
+        committed: true,
+      }),
+    );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("benchmarks a 2500-video atomic commit across five chunks", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videoCount = 2500;
+    const chunkSize = 500;
+
+    const videos = Array.from({ length: videoCount }, (_, index) => createVideo(index));
+
+    const chunks = [];
+
+    for (let offset = 0; offset < videos.length; offset += chunkSize) {
+      chunks.push(videos.slice(offset, offset + chunkSize));
+    }
+
+    assert.equal(chunks.length, 5);
+
+    const fingerprint = await sha256(JSON.stringify(videos.map((video) => video.contentId).sort()));
+
+    await db
+      .prepare(
+        `INSERT INTO video_sync_state
+           (status, revision)
+         VALUES (?, ?)`,
+      )
+      .bind(STATUS, 0)
+      .run();
+
+    await db
+      .prepare(
+        `INSERT INTO video_sync_staging_runs
+           (
+             run_id,
+             status,
+             source,
+             collected_at,
+             expected_video_count,
+             expected_chunk_count,
+             video_ids_sha256
+           )
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(RUN_ID, STATUS, "niconico", COLLECTED_AT, videoCount, chunks.length, fingerprint)
+      .run();
+
+    const stagingStarted = performance.now();
+
+    for (let index = 0; index < chunks.length; index++) {
+      await stageVideoChunk(db, {
+        runId: RUN_ID,
+        chunkIndex: index,
+        videos: chunks[index],
+      });
+    }
+
+    const stagingMs = performance.now() - stagingStarted;
+
+    const verificationStarted = performance.now();
+
+    const verified = await markStagedCollectionVerified(db, RUN_ID);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, videoCount);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    const collection = buildValidatedStagingPayloads(snapshot.videos, STATUS);
+
+    assert.equal(collection.videoCount, videoCount);
+
+    const validatedVideos = collection.batches.flatMap((batch) => batch.videos);
+
+    assert.equal(validatedVideos.length, videoCount);
+
+    const verificationMs = performance.now() - verificationStarted;
+
+    const statements = [
+      buildVerifiedVideoSyncRegistration(snapshot.verification),
+      ...buildRevisionGuards(STATUS, 0),
+      ...buildVideoUpserts(validatedVideos),
+      buildStagingCommittedTransition(snapshot),
+    ];
+
+    const prepared = statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    const executionStarted = performance.now();
+
+    await db.batch(prepared);
+
+    const executionMs = performance.now() - executionStarted;
+
+    const [stored, state, completed, staging] = await Promise.all([
+      db
+        .prepare(
+          `SELECT
+               COUNT(*) AS count,
+               COUNT(DISTINCT video_id) AS distinct_count
+             FROM videos
+             WHERE status = ?`,
+        )
+        .bind(STATUS)
+        .first(),
+
+      db
+        .prepare(
+          `SELECT revision
+             FROM video_sync_state
+             WHERE status = ?`,
+        )
+        .bind(STATUS)
+        .first(),
+
+      db
+        .prepare(
+          `SELECT video_count, video_ids_sha256
+             FROM video_sync_runs
+             WHERE run_id = ?`,
+        )
+        .bind(RUN_ID)
+        .first(),
+
+      db
+        .prepare(
+          `SELECT state
+             FROM video_sync_staging_runs
+             WHERE run_id = ?`,
+        )
+        .bind(RUN_ID)
+        .first(),
+    ]);
+
+    assert.equal(stored.count, videoCount);
+    assert.equal(stored.distinct_count, videoCount);
+    assert.equal(state.revision, 1);
+    assert.equal(completed.video_count, videoCount);
+    assert.equal(completed.video_ids_sha256, fingerprint);
+    assert.equal(staging.state, "committed");
+
+    console.log(
+      "BE3 production-size stress test:",
+      JSON.stringify({
+        videos: videoCount,
+        chunks: chunks.length,
+        validationBatches: collection.batches.length,
+        finalStatements: statements.length,
+        stagingMs: Number(stagingMs.toFixed(1)),
+        verificationMs: Number(verificationMs.toFixed(1)),
+        executionMs: Number(executionMs.toFixed(1)),
+        committed: true,
+      }),
+    );
+  } finally {
+    await mf.dispose();
+  }
+});

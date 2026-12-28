@@ -30,6 +30,7 @@ import type { VerifiedStagingSnapshot } from "./video-staging-snapshot.ts";
 import { buildVerifiedVideoSyncRegistration } from "./video-staging-commit.ts";
 import { buildStagingUpsertStatements } from "./video-staging-statements.ts";
 import { buildRevisionGuards } from "./video-revision-batch.ts";
+import { inspectStagingCommitBudget } from "./video-staging-commit-budget.ts";
 
 export interface StagingFinalCommitBatch {
   runId: string;
@@ -146,6 +147,10 @@ export function buildStagingFinalCommitBatch(
     ...upsertResult.upserts,
     transition,
   ];
+
+  // Validate D1 statement resource limits before preparing the final transaction.
+  // 最終トランザクションを準備する前に、D1 ステートメントのリソース制限を検証する。
+  inspectStagingCommitBudget(statements);
 
   return {
     runId: verification.runId.toLowerCase(),
