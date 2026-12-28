@@ -559,3 +559,111 @@ test("rolls back registration and revision when a video write fails", async () =
     await mf.dispose();
   }
 });
+
+test("rolls back earlier writes when a later run registration violates UNIQUE", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    const commit = buildStagingFinalCommitBatch(snapshot, 0);
+
+    const statements = [...commit.statements];
+
+    // Find the first video upsert.
+    const firstUpsertIndex = statements.findIndex((statement) =>
+      /INSERT INTO videos\b/i.test(statement.sql),
+    );
+
+    assert.ok(firstUpsertIndex > 0);
+
+    // This statement is valid SQL.
+    //
+    // It deliberately registers the same run ID again,
+    // after the original registration, revision guards,
+    // and first video upsert have executed.
+    //
+    // The run ID's UNIQUE/PRIMARY KEY constraint must
+    // abort the transaction.
+    statements.splice(firstUpsertIndex + 1, 0, {
+      sql: `
+        INSERT INTO video_sync_runs
+          (run_id, status, source, collected_at)
+        VALUES (?, ?, ?, ?)
+      `,
+      params: [RUN_ID, STATUS, "niconico", COLLECTED_AT],
+    });
+
+    const before = await readFinalCommitState(db);
+
+    const prepared = statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    await assert.rejects(db.batch(prepared), /UNIQUE|constraint|PRIMARY KEY/i);
+
+    const after = await readFinalCommitState(db);
+
+    // Even though earlier SQL statements were valid,
+    // absolutely nothing from this failed batch
+    // may remain in the database.
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.syncState[0].revision, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("rolls back all video writes when the final staging transition fails", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    const commit = buildStagingFinalCommitBatch(snapshot, 0);
+
+    const statements = commit.statements.map((statement) => ({
+      sql: statement.sql,
+      params: [...statement.params],
+    }));
+
+    // The final statement is the staging transition.
+    const transition = statements.at(-1);
+
+    assert.match(transition.sql, /UPDATE video_sync_staging_runs/i);
+
+    // Supply a deliberately incorrect fingerprint
+    // to the final transition only.
+    //
+    // The CASE guard must select its invalid state,
+    // violating the staging state CHECK constraint.
+    transition.params[3] = "b".repeat(64);
+
+    const before = await readFinalCommitState(db);
+
+    const prepared = statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    await assert.rejects(db.batch(prepared), /CHECK|constraint|invalid_staging_transition/i);
+
+    const after = await readFinalCommitState(db);
+
+    // Registration, revision guards, and both video
+    // upserts appeared earlier in the transaction.
+    // A failure in the LAST statement must roll
+    // all of them back.
+    assert.deepEqual(after, before);
+
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.syncState[0].revision, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+  } finally {
+    await mf.dispose();
+  }
+});
