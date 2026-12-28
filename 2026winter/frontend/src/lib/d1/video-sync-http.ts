@@ -5,10 +5,8 @@
  * Authentication is checked before method validation.
  * HTTP メソッドの検証前に認証を確認する。
  *
- * Database writes are disabled unless a trusted caller
- * explicitly enables execution and supplies an executor.
- * 信頼された呼び出し元が実行を明示的に有効化し、
- * 実行関数を指定しない限り、データベースへの書き込みは無効。
+ * Database writes are disabled unless a trusted caller explicitly enables execution and supplies an executor.
+ * 信頼された呼び出し元が実行を明示的に有効化し、実行関数を指定しない限り、データベースへの書き込みは無効。
  */
 
 import { verifyVideoSyncAuthorization } from "./video-sync-auth.ts";
@@ -38,15 +36,11 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
  * Handle an authenticated internal synchronization request.
  * 認証済みの内部同期リクエストを処理する。
  *
- * The optional execution dependency is trusted server-side
- * configuration, not a value supplied by the HTTP caller.
- * オプションの実行依存関係は信頼されたサーバー側の設定であり、
- * HTTP 呼び出し元が指定する値ではない。
+ * The optional execution dependency is trusted server-side configuration, not a value supplied by the HTTP caller.
+ * オプションの実行依存関係は信頼されたサーバー側の設定であり、HTTP 呼び出し元が指定する値ではない。
  *
- * Without an enabled executor, authorized POST requests
- * always return 503 without reading their bodies.
- * 有効な実行関数がない場合、認証済み POST は本文を読み取らず
- * 必ず 503 を返す。
+ * Without an enabled executor, authorized POST requests always return 503 without reading their bodies.
+ * 有効な実行関数がない場合、認証済み POST は本文を読み取らず必ず 503 を返す。
  */
 export async function handleVideoSyncHttpRequest(
   request: Request,

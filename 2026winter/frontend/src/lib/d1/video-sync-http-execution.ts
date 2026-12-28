@@ -5,10 +5,8 @@
  * Execution is disabled by default.
  * 実行はデフォルトで無効化する。
  *
- * Database bindings and execution permission must be
- * supplied by trusted server-side code.
- * データベースバインディングと実行許可は、
- * 信頼できるサーバー側コードから指定すること。
+ * Database bindings and execution permission must be supplied by trusted server-side code.
+ * データベースバインディングと実行許可は、信頼できるサーバー側コードから指定すること。
  */
 
 import { executeFinalStagingSync } from "./video-staging-final-executor.ts";
