@@ -1,17 +1,18 @@
 """Generate a deterministic Python-to-D1 staging contract fixture.
 Python から D1 へのステージング契約を検証するための再現可能なデータを生成する。
+
+Output JSON directly to stdout without creating files.
+ファイルを作成せず、JSON を標準出力へ直接出力する。
 """
 
 import json
-from pathlib import Path
+import sys
 
 from lib.staging_plan import build_staging_upload_plan
 from lib.verified_niconico import VerifiedCollection
 
 RUN_ID = "789abcde-1234-4123-8123-123456789abc"
 COLLECTED_AT = "2026-12-29T00:00:00.000Z"
-
-OUTPUT = Path(__file__).resolve().parent / "fixtures" / "staging_contract.json"
 
 
 def generate_fixture() -> dict:
@@ -22,6 +23,10 @@ def generate_fixture() -> dict:
         {"contentId": "sm100001", "title": "Japanese title 日本語"},
         {"contentId": "sm100002", "title": "Emoji title 🎵"},
         {"contentId": "sm100003", "title": "Third video"},
+        # Exercise different Unicode code-point and UTF-16 ordering.
+        # Unicode コードポイント順と UTF-16 順の違いを検証する。
+        {"contentId": "\ue000", "title": "Private-use test ID"},
+        {"contentId": "🎵", "title": "Supplementary-plane test ID"},
     ]
 
     collection = VerifiedCollection(
@@ -59,14 +64,17 @@ def generate_fixture() -> dict:
 
 
 if __name__ == "__main__":
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(
+    # Configure UTF-8 output for Windows and other environments.
+    # Windows などの環境でも UTF-8 で出力できるようにする。
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    # Emit one JSON object for the Node.js integration test.
+    # Node.js の統合テスト用に JSON オブジェクトを一つ出力する。
+    print(
         json.dumps(
             generate_fixture(),
             ensure_ascii=False,
-            indent=2,
+            separators=(",", ":"),
         )
-        + "\n",
-        encoding="utf-8",
     )
-    print(f"Generated {OUTPUT}")

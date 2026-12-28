@@ -45,6 +45,31 @@ async function sha256(value: string): Promise<string> {
     .join("");
 }
 
+/**
+ * Compare strings by Unicode code point, matching Python's sorted().
+ * Python の sorted() と同じ Unicode コードポイント順で文字列を比較する。
+ *
+ * JavaScript's default sort compares UTF-16 code units instead.
+ * JavaScript の標準 sort は代わりに UTF-16 コードユニットで比較する。
+ */
+function compareUnicodeCodePoints(left: string, right: string): number {
+  const leftPoints = Array.from(left);
+  const rightPoints = Array.from(right);
+
+  const limit = Math.min(leftPoints.length, rightPoints.length);
+
+  for (let index = 0; index < limit; index++) {
+    const leftPoint = leftPoints[index].codePointAt(0)!;
+    const rightPoint = rightPoints[index].codePointAt(0)!;
+
+    if (leftPoint !== rightPoint) {
+      return leftPoint < rightPoint ? -1 : 1;
+    }
+  }
+
+  return Math.sign(leftPoints.length - rightPoints.length);
+}
+
 function requireRecord(value: unknown, description: string): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new StagingVerificationError(`Invalid ${description}`);
@@ -272,11 +297,9 @@ export async function verifyStagedVideoCollection(
     throw new StagingVerificationError("Invalid collection fingerprint");
   }
 
-  // Matches the Python manifest for ordinary ASCII IDs:
-  // 通常の ASCII ID では Python のマニフェストと一致する。
-  // json.dumps(sorted(ids), ensure_ascii=False, separators=(",", ":"))
-  // Python での表現は json.dumps(sorted(ids), ensure_ascii=False, separators=(",", ":"))。
-  const canonicalIds = JSON.stringify([...allVideoIds].sort());
+  // Match Python's sorted() by comparing Unicode code points.
+  // Unicode コードポイントで比較し、Python の sorted() と一致させる。
+  const canonicalIds = JSON.stringify([...allVideoIds].sort(compareUnicodeCodePoints));
 
   const actualFingerprint = await sha256(canonicalIds);
 
