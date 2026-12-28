@@ -24,6 +24,9 @@ import { buildRevisionGuards } from "../src/lib/d1/video-revision-batch.ts";
 
 import { buildStagingCommittedTransition } from "../src/lib/d1/video-staging-final-commit.ts";
 
+import { handleVideoSyncHttpRequest } from "../src/lib/d1/video-sync-http.ts";
+import { createFinalStagingHttpExecution } from "../src/lib/d1/video-sync-http-execution.ts";
+
 const MIGRATIONS = [
   "0001_create_videos.sql",
   "0002_create_sync_state.sql",
@@ -2076,6 +2079,133 @@ test("benchmarks a 2500-video atomic commit across five chunks", async () => {
         verificationMs: Number(verificationMs.toFixed(1)),
         executionMs: Number(executionMs.toFixed(1)),
         committed: true,
+      }),
+    );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("commits a verified D1 collection through the authenticated HTTP adapter", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const secret = "a".repeat(64);
+    const wrongSecret = "b".repeat(64);
+
+    const videos = [createVideo(0)];
+
+    // Create and verify the collection using the existing D1 fixtures.
+    // 既存の D1 フィクスチャを使用して収集データを作成・検証する。
+    await createFinalCommitFixtures(db, videos);
+
+    const execution = createFinalStagingHttpExecution({
+      enabled: true,
+      database: db,
+    });
+
+    function makeRequest(token, body = { runId: RUN_ID }) {
+      return new Request("https://example.test/api/internal/video-sync", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    }
+
+    // Unauthorized callers must not execute synchronization.
+    // 未認証の呼び出し元による同期実行を拒否する。
+    const unauthorized = await handleVideoSyncHttpRequest(
+      makeRequest(wrongSecret),
+      secret,
+      execution,
+    );
+
+    assert.equal(unauthorized.status, 401);
+
+    const before = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
+
+    assert.equal(before.count, 0);
+
+    // An omitted execution dependency must remain disabled.
+    // 実行依存関係を指定しない場合は同期を無効のままにする。
+    const disabled = await handleVideoSyncHttpRequest(makeRequest(secret), secret);
+
+    assert.equal(disabled.status, 503);
+
+    // Reject caller-supplied video data before invoking D1.
+    // 呼び出し元が指定した動画データは D1 実行前に拒否する。
+    const invalid = await handleVideoSyncHttpRequest(
+      makeRequest(secret, {
+        runId: RUN_ID,
+        videos,
+      }),
+      secret,
+      execution,
+    );
+
+    assert.equal(invalid.status, 400);
+
+    // Execute only the existing verified staging run.
+    // 既存の検証済みステージング実行のみを処理する。
+    const first = await handleVideoSyncHttpRequest(makeRequest(secret), secret, execution);
+
+    assert.equal(first.status, 200);
+
+    const firstResult = await first.json();
+
+    assert.equal(firstResult.outcome, "committed");
+    assert.equal(firstResult.runId, RUN_ID);
+    assert.equal(firstResult.videoCount, 1);
+
+    // Repeating the request must not commit the run twice.
+    // 同じリクエストを再送しても二重コミットしないこと。
+    const second = await handleVideoSyncHttpRequest(makeRequest(secret), secret, execution);
+
+    assert.equal(second.status, 200);
+
+    const secondResult = await second.json();
+
+    assert.equal(secondResult.outcome, "already_committed");
+
+    // Confirm the authoritative D1 state after both calls.
+    // 両方のリクエスト後に D1 の正本状態を確認する。
+    const stored = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
+
+    const completed = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM video_sync_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    const staging = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(stored.count, 1);
+    assert.equal(completed.count, 1);
+    assert.equal(staging.state, "committed");
+
+    assert.equal(first.headers.get("Cache-Control"), "no-store");
+
+    console.log(
+      "BE3 HTTP/D1 integration:",
+      JSON.stringify({
+        videos: 1,
+        authenticatedCommit: true,
+        replayProtected: true,
+        unauthorizedRejected: true,
+        disabledByDefault: true,
       }),
     );
   } finally {
