@@ -12,6 +12,8 @@ import { loadVerifiedStagingSnapshot } from "../src/lib/d1/video-staging-snapsho
 
 import { buildStagingFinalCommitBatch } from "../src/lib/d1/video-staging-final-commit.ts";
 
+import { executeFinalStagingSync } from "../src/lib/d1/video-staging-final-executor.ts";
+
 const MIGRATIONS = [
   "0001_create_videos.sql",
   "0002_create_sync_state.sql",
@@ -662,6 +664,194 @@ test("rolls back all video writes when the final staging transition fails", asyn
     assert.equal(after.videos.length, 0);
     assert.equal(after.completedRuns.length, 0);
     assert.equal(after.syncState[0].revision, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("final executor commits a verified collection in real D1", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const fingerprint = await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const result = await executeFinalStagingSync(db, RUN_ID);
+
+    assert.deepEqual(result, {
+      runId: RUN_ID,
+      outcome: "committed",
+      videoCount: 2,
+      videoIdsSha256: fingerprint,
+    });
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.videos.length, 2);
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.completedRuns.length, 1);
+    assert.equal(state.stagingRuns[0].state, "committed");
+
+    assert.equal(state.completedRuns[0].video_ids_sha256, fingerprint);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("final executor recognizes an already committed run", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    const first = await executeFinalStagingSync(db, RUN_ID);
+
+    assert.equal(first.outcome, "committed");
+
+    const before = await readFinalCommitState(db);
+
+    const second = await executeFinalStagingSync(db, RUN_ID);
+
+    const after = await readFinalCommitState(db);
+
+    assert.equal(second.outcome, "already_committed");
+
+    assert.deepEqual(after, before);
+    assert.equal(after.syncState[0].revision, 1);
+    assert.equal(after.completedRuns.length, 1);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("final executor rejects a stale revision without writes", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1)]);
+
+    // Simulate an outdated revision read.
+    // The underlying D1 database still contains 0,
+    // while the wrapper reports 1 to the executor.
+    const database = {
+      prepare(sql) {
+        if (/^\s*SELECT revision\s+FROM video_sync_state/i.test(sql)) {
+          return {
+            bind() {
+              return {
+                async first() {
+                  return { revision: 1 };
+                },
+              };
+            },
+          };
+        }
+
+        return db.prepare(sql);
+      },
+
+      batch(statements) {
+        return db.batch(statements);
+      },
+    };
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(executeFinalStagingSync(database, RUN_ID));
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+    assert.equal(after.syncState[0].revision, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("final executor recovers after a lost commit response", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const fingerprint = await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    let lostResponse = false;
+    let commitBatchCount = 0;
+
+    const database = {
+      prepare(sql) {
+        return db.prepare(sql);
+      },
+
+      async batch(statements) {
+        // The snapshot loader executes three SELECT
+        // statements. The final commit has more
+        // statements, including registration, guards,
+        // video upserts, and state transition.
+        //
+        // This test fixture has exactly two videos,
+        // so the final commit must contain more than
+        // three statements.
+        const isFinalCommit = statements.length > 3;
+
+        const result = await db.batch(statements);
+
+        if (isFinalCommit) {
+          commitBatchCount++;
+
+          if (!lostResponse) {
+            lostResponse = true;
+            throw new Error("Simulated lost D1 response");
+          }
+        }
+
+        return result;
+      },
+    };
+
+    const result = await executeFinalStagingSync(database, RUN_ID);
+
+    assert.equal(lostResponse, true);
+    assert.equal(commitBatchCount, 1);
+
+    assert.deepEqual(result, {
+      runId: RUN_ID,
+      outcome: "already_committed",
+      videoCount: 2,
+      videoIdsSha256: fingerprint,
+    });
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.videos.length, 2);
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.completedRuns.length, 1);
+    assert.equal(state.stagingRuns[0].state, "committed");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("final executor rejects oversized collections without writes", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videos = Array.from({ length: 101 }, (_, index) => createVideo(index));
+
+    await createFinalCommitFixtures(db, videos);
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(
+      executeFinalStagingSync(db, RUN_ID),
+      /exceeds initial atomic commit limit/,
+    );
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
     assert.equal(after.stagingRuns[0].state, "verified");
   } finally {
     await mf.dispose();
