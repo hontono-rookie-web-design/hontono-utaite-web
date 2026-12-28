@@ -2454,16 +2454,12 @@ test("BE3 Python-generated staging fixture is accepted by local D1", async () =>
   const { db, mf } = await createDatabase();
 
   try {
-    
     // Execute the actual Python backend fixture generator.
     // 実際の Python バックエンドのフィクスチャ生成処理を実行する。
-    const backendDirectory = fileURLToPath(
-      new URL("../../backend/", import.meta.url),
-    );
+    const backendDirectory = fileURLToPath(new URL("../../backend/", import.meta.url));
 
     const pythonExecutable =
-      process.env.PYTHON ||
-      (process.platform === "win32" ? "python" : "python3");
+      process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
 
     // Run the generator directly with the backend on Python's import path.
     // バックエンドを Python のインポートパスに追加して生成スクリプトを直接実行する。
@@ -2476,9 +2472,7 @@ test("BE3 Python-generated staging fixture is accepted by local D1", async () =>
         maxBuffer: 8 * 1024 * 1024,
         env: {
           ...process.env,
-          PYTHONPATH: [backendDirectory, process.env.PYTHONPATH]
-            .filter(Boolean)
-            .join(delimiter),
+          PYTHONPATH: [backendDirectory, process.env.PYTHONPATH].filter(Boolean).join(delimiter),
         },
       },
     );
@@ -2586,6 +2580,161 @@ test("BE3 accepts a Python-sized UTF-8 staging chunk in local D1", async () => {
     const stored = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
 
     assert.equal(stored.count, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("BE3 commits a Python-generated collection through the complete local D1 workflow", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const backendDirectory = fileURLToPath(new URL("../../backend/", import.meta.url));
+
+    const pythonExecutable =
+      process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+
+    // Generate enriched and classified records through the real Python backend.
+    // 実際の Python バックエンドを使用して情報補完・分類済みのレコードを生成する。
+    const generatedJson = execFileSync(
+      pythonExecutable,
+      ["test/generate_staging_contract_fixture.py", "--final-sync"],
+      {
+        cwd: backendDirectory,
+        encoding: "utf8",
+        maxBuffer: 8 * 1024 * 1024,
+        env: {
+          ...process.env,
+          PYTHONPATH: [backendDirectory, process.env.PYTHONPATH].filter(Boolean).join(delimiter),
+        },
+      },
+    );
+
+    const fixture = JSON.parse(generatedJson);
+    const { registration, chunks } = fixture;
+    const videos = chunks.flatMap((chunk) => chunk.videos);
+
+    assert.equal(videos.length, 5);
+    assert.equal(registration.expectedVideoCount, 5);
+    assert.equal(registration.expectedChunkCount, 1);
+
+    // Initialize synchronization state without committing any videos.
+    // 動画をコミットせずに同期状態のみを初期化する。
+    await db
+      .prepare(
+        `INSERT INTO video_sync_state (status, revision)
+         VALUES (?, ?)`,
+      )
+      .bind(registration.status, 0)
+      .run();
+
+    // Register the collection and upload all Python-generated chunks.
+    // 収集データを登録し、Python が生成したすべてのチャンクをアップロードする。
+    const uploaded = await uploadStagingCollection(db, fixture);
+
+    assert.equal(uploaded.registrationOutcome, "registered");
+    assert.equal(uploaded.uploadedChunks, 1);
+    assert.equal(uploaded.alreadyReceivedChunks, 0);
+
+    // Verify the exact staged collection before allowing final synchronization.
+    // 最終同期を許可する前にステージング済みの収集データを検証する。
+    const verified = await markStagedCollectionVerified(db, registration.runId);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, 5);
+    assert.equal(verified.chunkCount, 1);
+    assert.equal(verified.videoIdsSha256, registration.videoIdsSha256);
+
+    const beforeCommit = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
+
+    assert.equal(beforeCommit.count, 0);
+
+    // Execute the actual guarded atomic final synchronization.
+    // 実際のガード付きアトミック最終同期を実行する。
+    const first = await executeFinalStagingSync(db, registration.runId);
+
+    assert.equal(first.outcome, "committed");
+    assert.equal(first.runId, registration.runId);
+    assert.equal(first.videoCount, 5);
+    assert.equal(first.videoIdsSha256, registration.videoIdsSha256);
+
+    // Check the committed video records and their original metadata.
+    // コミットされた動画レコードと元のメタデータを確認する。
+    const stored = await db
+      .prepare(
+        `SELECT
+           video_id,
+           title,
+           status,
+           view_count,
+           deleted
+         FROM videos
+         ORDER BY video_id`,
+      )
+      .all();
+
+    assert.equal(stored.results.length, 5);
+
+    assert.deepEqual(
+      stored.results.map((video) => video.video_id),
+      videos.map((video) => video.contentId).sort(),
+    );
+
+    for (let index = 0; index < stored.results.length; index++) {
+      const video = stored.results[index];
+
+      assert.equal(video.title, videos[index].title);
+      assert.equal(video.status, registration.status);
+      assert.equal(video.view_count, videos[index].viewCounter);
+      assert.equal(video.deleted, 0);
+    }
+
+    // Confirm synchronization revision, completed-run registration and staging state.
+    // 同期リビジョン、完了済み実行の登録、ステージング状態を確認する。
+    const syncState = await db
+      .prepare(
+        `SELECT revision
+         FROM video_sync_state
+         WHERE status = ?`,
+      )
+      .bind(registration.status)
+      .first();
+
+    const completed = await db
+      .prepare(
+        `SELECT video_count, video_ids_sha256
+         FROM video_sync_runs
+         WHERE run_id = ?`,
+      )
+      .bind(registration.runId)
+      .first();
+
+    const staging = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(registration.runId)
+      .first();
+
+    assert.equal(syncState.revision, 1);
+    assert.equal(completed.video_count, 5);
+    assert.equal(completed.video_ids_sha256, registration.videoIdsSha256);
+    assert.equal(staging.state, "committed");
+
+    // A repeated commit must not modify already committed data.
+    // コミットを再実行しても、コミット済みのデータを変更してはならない。
+    const beforeRetry = await readFinalCommitState(db);
+
+    const retry = await executeFinalStagingSync(db, registration.runId);
+
+    assert.equal(retry.outcome, "already_committed");
+    assert.equal(retry.videoCount, 5);
+
+    const afterRetry = await readFinalCommitState(db);
+
+    assert.deepEqual(afterRetry, beforeRetry);
   } finally {
     await mf.dispose();
   }
