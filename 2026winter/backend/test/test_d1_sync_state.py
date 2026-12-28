@@ -1,4 +1,6 @@
-"""Tests for BE3 synchronization revision tracking."""
+"""Tests for BE3 synchronization revision tracking.
+BE3 の同期リビジョン追跡のテスト。
+"""
 
 import sqlite3
 from pathlib import Path

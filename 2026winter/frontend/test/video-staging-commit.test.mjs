@@ -24,8 +24,8 @@ function createDatabase() {
   for (const path of MIGRATIONS) {
     const sql = readFileSync(new URL(path, import.meta.url), "utf8");
 
-    // DatabaseSync.exec handles complete SQL scripts,
-    // including CREATE TRIGGER bodies.
+    // DatabaseSync.exec handles complete SQL scripts, including CREATE TRIGGER bodies.
+    // DatabaseSync.exec は CREATE TRIGGER の本体を含む SQL スクリプト全体を処理できる。
     db.exec(sql);
   }
 

@@ -1,4 +1,6 @@
-"""BE3: Tests for completed-run fingerprint metadata."""
+"""BE3: Tests for completed-run fingerprint metadata.
+BE3: 完了済み実行のフィンガープリント情報のテスト。
+"""
 
 import sqlite3
 from pathlib import Path

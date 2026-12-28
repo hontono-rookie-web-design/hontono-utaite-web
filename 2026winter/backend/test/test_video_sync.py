@@ -300,7 +300,9 @@ def test_sync_plan_preserves_other_categories():
 
 
 def test_sync_plan_rolls_back_when_a_statement_fails():
-    """A failed SQL batch must not leave partial video updates."""
+    """A failed SQL batch must not leave partial video updates.
+    SQL バッチ失敗時に動画の部分的な更新が残らないこと。
+    """
     with sqlite3.connect(":memory:") as db:
         db.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -332,6 +334,7 @@ def test_sync_plan_rolls_back_when_a_statement_fails():
         )
 
         # Simulate a failure in the final batch statement.
+        # バッチの最後の文が失敗する状況を再現する。
         statements[-1] = {
             "sql": "INSERT INTO nonexistent_table VALUES (?)",
             "params": ["test"],

@@ -1,4 +1,6 @@
-"""Tests for verified Niconico collection."""
+"""Tests for verified Niconico collection.
+ニコニコの収集データの検証に関するテスト。
+"""
 
 from unittest.mock import Mock
 

@@ -107,6 +107,7 @@ test("rolls back registration when a later write fails", () => {
       registerRun(db);
 
       // Deliberately violate the source constraint.
+      // 意図的に source の制約に違反する。
       db.prepare(
         `INSERT INTO video_sync_runs
           (run_id, status, source, collected_at)

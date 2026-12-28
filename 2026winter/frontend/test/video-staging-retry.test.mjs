@@ -135,8 +135,8 @@ test("recognizes an identical previously uploaded chunk", async () => {
 });
 
 test("recovers when the upload response was lost", async () => {
-  // Simulate a transaction that committed successfully
-  // but whose caller received a network error.
+  // Simulate a transaction that committed successfully but whose caller received a network error.
+  // トランザクションのコミットは成功したが呼び出し元にネットワークエラーが返った状況を再現する。
   const { database } = createDatabase({
     insertError: new Error("Connection lost"),
     comparisonRows: await comparisonResults(),

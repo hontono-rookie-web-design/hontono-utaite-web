@@ -4,6 +4,7 @@ import test from "node:test";
 import { buildVideoSyncPlan } from "../src/lib/d1/video-plan.ts";
 
 // Mock D1 database supporting revision and video queries.
+// リビジョンと動画のクエリに対応するモック D1 データベース。
 
 function mockDatabase(ids, revision = 0) {
   let revisionReadCount = 0;
@@ -20,6 +21,7 @@ function mockDatabase(ids, revision = 0) {
                 const readIndex = revisionReadCount++;
 
                 // Arrays simulate revisions changing between reads.
+                // 配列を使って読み取りの間にリビジョンが変わる状況を再現する。
                 const currentRevision = Array.isArray(revision) ? revision[readIndex] : revision;
 
                 return {
@@ -53,6 +55,7 @@ function mockDatabase(ids, revision = 0) {
 }
 
 // Build a valid synchronization payload.
+// 有効な同期ペイロードを作成する。
 function payload(ids) {
   return {
     status: "ルーキー",
@@ -66,6 +69,7 @@ function payload(ids) {
 
 // ------------------------------------------------------------
 // Basic synchronization planning
+// 基本的な同期計画の作成
 // ------------------------------------------------------------
 
 test("creates a plan without deletions", async () => {
@@ -121,6 +125,7 @@ test("supports an empty database", async () => {
 
 // ------------------------------------------------------------
 // Deletion consistency
+// 削除の整合性
 // ------------------------------------------------------------
 
 test("does not delete previously deleted videos again", async () => {
@@ -177,6 +182,7 @@ test("deletion SQL only targets active videos", async () => {
 
 // ------------------------------------------------------------
 // Synchronization revision tracking
+// 同期リビジョンの追跡
 // ------------------------------------------------------------
 
 test("includes the current revision in the plan", async () => {

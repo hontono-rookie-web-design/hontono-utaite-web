@@ -1,4 +1,6 @@
-"""BE3: Test staging mutation revisions and immutability."""
+"""BE3: Test staging mutation revisions and immutability.
+BE3: ステージング変更時のリビジョンと不変性をテストする。
+"""
 
 import sqlite3
 from pathlib import Path

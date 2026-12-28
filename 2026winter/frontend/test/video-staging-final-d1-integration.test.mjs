@@ -38,11 +38,13 @@ const MIGRATIONS = [
 ];
 
 /**
- * Split our migration files without splitting the
- * semicolons inside CREATE TRIGGER bodies.
+ * Split our migration files without splitting the semicolons inside CREATE TRIGGER bodies.
+ * CREATE TRIGGER 本体内のセミコロンでは区切らずにマイグレーションファイルを分割する。
  *
  * Our current migrations put END; on its own line.
+ * 現在のマイグレーションでは END; を単独の行に記述する。
  * If that convention changes, update this helper.
+ * この規約が変わったら、このヘルパーを更新すること。
  */
 function splitMigration(sql) {
   const statements = [];
@@ -157,8 +159,8 @@ test("loads staging protection triggers", async () => {
       .bind("video_sync_staging_videos")
       .first();
 
-    // At least one trigger must protect staged video
-    // records from modification after verification.
+    // At least one trigger must protect staged video records from modification after verification.
+    // 検証後のステージング済み動画レコードの変更を防ぐトリガーが少なくとも一つ必要。
     assert.ok(result.count >= 1);
   } finally {
     await mf.dispose();
@@ -211,9 +213,10 @@ async function sha256(value) {
 
 /**
  * Create a real staging run and synchronization state.
+ * 実際のステージング実行記録と同期状態を作成する。
  *
- * These are initial test fixtures, not synchronization
- * operations.
+ * These are initial test fixtures, not synchronization operations.
+ * これらはテストの初期データであり、同期操作ではない。
  */
 async function createFinalCommitFixtures(db, videos) {
   const ids = videos.map((video) => video.contentId).sort();
@@ -268,13 +271,15 @@ test("atomically commits a verified staging collection", async () => {
     const fingerprint = await createFinalCommitFixtures(db, videos);
 
     // Load the snapshot from real verified D1 data.
+    // D1 の実際の検証済みデータからスナップショットを読み込む。
     // Do not construct a trusted snapshot manually.
+    // 信頼済みのスナップショットを手動で構築しないこと。
     const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
 
     assert.equal(snapshot.verification.videoCount, 2);
 
-    // Build all synchronization statements before
-    // submitting any database writes.
+    // Build all synchronization statements before submitting any database writes.
+    // データベースへの書き込みを要求する前に同期用の SQL 文をすべて構築する。
     const commit = buildStagingFinalCommitBatch(snapshot, 0);
 
     assert.equal(commit.runId, RUN_ID);
@@ -282,11 +287,12 @@ test("atomically commits a verified staging collection", async () => {
 
     const prepared = commit.statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
 
-    // All final synchronization changes occur in
-    // this ONE atomic D1 batch.
+    // All final synchronization changes occur in this ONE atomic D1 batch.
+    // 最終同期の変更はすべてこの一つのアトミックな D1 バッチで行う。
     await db.batch(prepared);
 
     // 1. Videos were inserted successfully.
+    // 1. 動画が正常に挿入された。
     const storedVideos = await db
       .prepare(
         `SELECT video_id, title, status, deleted
@@ -308,6 +314,7 @@ test("atomically commits a verified staging collection", async () => {
     }
 
     // 2. Synchronization revision advanced once.
+    // 2. 同期リビジョンが 1 回だけ進んだ。
     const syncState = await db
       .prepare(
         `SELECT revision
@@ -319,8 +326,8 @@ test("atomically commits a verified staging collection", async () => {
 
     assert.equal(syncState.revision, 1);
 
-    // 3. The completed run has the matching
-    // collection fingerprint and count.
+    // 3. The completed run has the matching collection fingerprint and count.
+    // 3. 完了済み実行のフィンガープリントと件数が収集データと一致する。
     const completed = await db
       .prepare(
         `SELECT
@@ -342,8 +349,8 @@ test("atomically commits a verified staging collection", async () => {
     assert.equal(completed.video_ids_sha256, fingerprint);
     assert.equal(completed.video_count, 2);
 
-    // 4. The verified staging collection
-    // has transitioned to committed.
+    // 4. The verified staging collection has transitioned to committed.
+    // 4. 検証済みのステージングデータが committed に遷移した。
     const stagingRun = await db
       .prepare(
         `SELECT state, staging_revision
@@ -357,6 +364,7 @@ test("atomically commits a verified staging collection", async () => {
     assert.equal(stagingRun.staging_revision, snapshot.verification.stagingRevision);
 
     // 5. The completed run was registered once.
+    // 5. 完了済み実行が 1 回だけ登録された。
     const runCount = await db
       .prepare(
         `SELECT COUNT(*) AS count
@@ -373,8 +381,8 @@ test("atomically commits a verified staging collection", async () => {
 });
 
 /**
- * Capture the database state that must remain
- * unchanged whenever the final commit fails.
+ * Capture the database state that must remain unchanged whenever the final commit fails.
+ * 最終コミット失敗時に変わってはならないデータベースの状態を記録する。
  */
 async function readFinalCommitState(db) {
   const videos = await db
@@ -433,8 +441,8 @@ test("rolls back final commit when sync revision is stale", async () => {
 
     const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
 
-    // Simulate another synchronization advancing
-    // the revision before this commit executes.
+    // Simulate another synchronization advancing the revision before this commit executes.
+    // このコミットの実行前に別の同期処理がリビジョンを進める状況を再現する。
     await db
       .prepare(
         `UPDATE video_sync_state
@@ -470,12 +478,13 @@ test("rejects a duplicate final commit without additional writes", async () => {
     const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
 
     // First synchronization succeeds.
+    // 初回の同期は成功する。
     await executeFinalCommit(db, snapshot, 0);
 
     const before = await readFinalCommitState(db);
 
-    // Simulate the caller retrying after losing
-    // the original successful response.
+    // Simulate the caller retrying after losing the original successful response.
+    // 初回の成功応答が失われた後に呼び出し元が再試行する状況を再現する。
     await assert.rejects(executeFinalCommit(db, snapshot, 0));
 
     const after = await readFinalCommitState(db);
@@ -499,8 +508,8 @@ test("rolls back final commit when staging is no longer verified", async () => {
 
     const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
 
-    // Simulate staging state changing between
-    // snapshot loading and final execution.
+    // Simulate staging state changing between snapshot loading and final execution.
+    // スナップショットの読み込みから最終実行までにステージング状態が変わる状況を再現する。
     await db
       .prepare(
         `UPDATE video_sync_staging_runs
@@ -538,8 +547,8 @@ test("rolls back registration and revision when a video write fails", async () =
 
     const brokenStatements = commit.statements.map((statement) => ({ ...statement }));
 
-    // Introduce a SQL failure at the first video
-    // upsert, after registration and revision guards.
+    // Introduce a SQL failure at the first video upsert, after registration and revision guards.
+    // 登録とリビジョンチェックの後、最初の動画 UPSERT で SQL エラーを発生させる。
     const upsertIndex = brokenStatements.findIndex((statement) =>
       /INSERT INTO videos\b/i.test(statement.sql),
     );
@@ -588,6 +597,7 @@ test("rolls back earlier writes when a later run registration violates UNIQUE", 
     const statements = [...commit.statements];
 
     // Find the first video upsert.
+    // 最初の動画 UPSERT を探す。
     const firstUpsertIndex = statements.findIndex((statement) =>
       /INSERT INTO videos\b/i.test(statement.sql),
     );
@@ -595,13 +605,13 @@ test("rolls back earlier writes when a later run registration violates UNIQUE", 
     assert.ok(firstUpsertIndex > 0);
 
     // This statement is valid SQL.
+    // この文は有効な SQL である。
     //
-    // It deliberately registers the same run ID again,
-    // after the original registration, revision guards,
-    // and first video upsert have executed.
+    // It deliberately registers the same run ID again, after the original registration, revision guards, and first video upsert have executed.
+    // 最初の登録、リビジョンチェック、最初の動画 UPSERT の実行後に、同じ実行 ID を意図的に再登録する。
     //
-    // The run ID's UNIQUE/PRIMARY KEY constraint must
-    // abort the transaction.
+    // The run ID's UNIQUE/PRIMARY KEY constraint must abort the transaction.
+    // 実行 ID の UNIQUE/PRIMARY KEY 制約によってトランザクションが中止されること。
     statements.splice(firstUpsertIndex + 1, 0, {
       sql: `
         INSERT INTO video_sync_runs
@@ -619,9 +629,8 @@ test("rolls back earlier writes when a later run registration violates UNIQUE", 
 
     const after = await readFinalCommitState(db);
 
-    // Even though earlier SQL statements were valid,
-    // absolutely nothing from this failed batch
-    // may remain in the database.
+    // Even though earlier SQL statements were valid, absolutely nothing from this failed batch may remain in the database.
+    // 先行する SQL 文が有効でも、失敗したバッチの変更はデータベースに一切残らないこと。
     assert.deepEqual(after, before);
 
     assert.equal(after.videos.length, 0);
@@ -649,15 +658,16 @@ test("rolls back all video writes when the final staging transition fails", asyn
     }));
 
     // The final statement is the staging transition.
+    // 最後の文はステージングの状態遷移を行う。
     const transition = statements.at(-1);
 
     assert.match(transition.sql, /UPDATE video_sync_staging_runs/i);
 
-    // Supply a deliberately incorrect fingerprint
-    // to the final transition only.
+    // Supply a deliberately incorrect fingerprint to the final transition only.
+    // 最後の状態遷移にだけ意図的に誤ったフィンガープリントを渡す。
     //
-    // The CASE guard must select its invalid state,
-    // violating the staging state CHECK constraint.
+    // The CASE guard must select its invalid state, violating the staging state CHECK constraint.
+    // CASE ガードが無効な状態を選択し、ステージング状態の CHECK 制約に違反すること。
     transition.params[3] = "b".repeat(64);
 
     const before = await readFinalCommitState(db);
@@ -668,10 +678,10 @@ test("rolls back all video writes when the final staging transition fails", asyn
 
     const after = await readFinalCommitState(db);
 
-    // Registration, revision guards, and both video
-    // upserts appeared earlier in the transaction.
-    // A failure in the LAST statement must roll
-    // all of them back.
+    // Registration, revision guards, and both video upserts appeared earlier in the transaction.
+    // 登録、リビジョンチェック、両方の動画 UPSERT はトランザクション内で先に実行されている。
+    // A failure in the LAST statement must roll all of them back.
+    // 最後の文が失敗したら、それらすべてがロールバックされること。
     assert.deepEqual(after, before);
 
     assert.equal(after.videos.length, 0);
@@ -744,8 +754,9 @@ test("final executor rejects a stale revision without writes", async () => {
     await createFinalCommitFixtures(db, [createVideo(1)]);
 
     // Simulate an outdated revision read.
-    // The underlying D1 database still contains 0,
-    // while the wrapper reports 1 to the executor.
+    // 古いリビジョンを読み取る状況を再現する。
+    // The underlying D1 database still contains 0, while the wrapper reports 1 to the executor.
+    // 実際の D1 データベースの値は 0 のまま、ラッパーは実行処理に 1 を返す。
     const database = {
       prepare(sql) {
         if (/^\s*SELECT revision\s+FROM video_sync_state/i.test(sql)) {
@@ -799,14 +810,13 @@ test("final executor recovers after a lost commit response", async () => {
       },
 
       async batch(statements) {
-        // The snapshot loader executes three SELECT
-        // statements. The final commit has more
-        // statements, including registration, guards,
-        // video upserts, and state transition.
+        // The snapshot loader executes three SELECT statements.
+        // スナップショットの読み込みでは SELECT 文を 3 回実行する。
+        // The final commit has more statements, including registration, guards, video upserts, and state transition.
+        // 最終コミットは登録、ガード、動画 UPSERT、状態遷移を含むため、文の数がさらに多い。
         //
-        // This test fixture has exactly two videos,
-        // so the final commit must contain more than
-        // three statements.
+        // This test fixture has exactly two videos, so the final commit must contain more than three statements.
+        // このテストデータには動画がちょうど 2 件あるため、最終コミットの文は 3 個を超える必要がある。
         const isFinalCommit = statements.length > 3;
 
         const result = await db.batch(statements);
@@ -875,12 +885,13 @@ const CONCURRENT_RUN_ID = "d4976aa3-786f-43d9-a80c-ea1c4050b9a7";
 
 /**
  * Prepare an additional verified collection.
+ * 検証済みの収集データをもう一つ準備する。
  *
- * The first run is created separately using
- * createFinalCommitFixtures().
+ * The first run is created separately using createFinalCommitFixtures().
+ * 最初の実行記録は createFinalCommitFixtures() で別途作成する。
  *
- * Both collections share the same sync revision
- * for the same participation category.
+ * Both collections share the same sync revision for the same participation category.
+ * 両方の収集データは同じ参加区分の同じ同期リビジョンを共有する。
  */
 async function createConcurrentStagingRun(db, runId, videos) {
   const ids = videos.map((video) => video.contentId).sort();
@@ -928,6 +939,7 @@ test("rejects concurrent final commits using the same run ID", async () => {
     const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
 
     // Both attempts are constructed from revision 0.
+    // 両方の試行をリビジョン 0 から組み立てる。
     const first = buildStagingFinalCommitBatch(snapshot, 0);
 
     const second = buildStagingFinalCommitBatch(snapshot, 0);
@@ -964,11 +976,13 @@ test("prevents two distinct runs from committing the same revision", async () =>
 
     const secondSnapshot = await loadVerifiedStagingSnapshot(db, CONCURRENT_RUN_ID);
 
-    // Both batches intentionally use the same
-    // synchronization revision.
+    // Both batches intentionally use the same synchronization revision.
+    // 両バッチで意図的に同じ同期リビジョンを使う。
     //
-    // The first successful transaction advances
-    // the revision. The second must fail its guard.
+    // The first successful transaction advances the revision.
+    // 最初に成功したトランザクションがリビジョンを進める。
+    // The second must fail its guard.
+    // もう一方はガードで失敗すること。
     const first = buildStagingFinalCommitBatch(firstSnapshot, 0);
 
     const second = buildStagingFinalCommitBatch(secondSnapshot, 0);
@@ -987,8 +1001,8 @@ test("prevents two distinct runs from committing the same revision", async () =>
     assert.equal(state.syncState[0].revision, 1);
     assert.equal(state.completedRuns.length, 1);
 
-    // Depending on which transaction wins,
-    // either two videos or one video is committed.
+    // Depending on which transaction wins, either two videos or one video is committed.
+    // どちらのトランザクションが成功するかに応じて、動画が 2 件または 1 件コミットされる。
     assert.ok(state.videos.length === 1 || state.videos.length === 2);
 
     const committedRuns = state.stagingRuns.filter((run) => run.state === "committed");
@@ -998,8 +1012,8 @@ test("prevents two distinct runs from committing the same revision", async () =>
     assert.equal(committedRuns.length, 1);
     assert.equal(verifiedRuns.length, 1);
 
-    // The completed-run registry must identify
-    // precisely the staging run that committed.
+    // The completed-run registry must identify precisely the staging run that committed.
+    // 完了済み実行レジストリがコミットされたステージング実行を正確に識別すること。
     assert.equal(state.completedRuns[0].run_id, committedRuns[0].run_id);
   } finally {
     await mf.dispose();
@@ -1013,6 +1027,7 @@ test("concurrent executor calls commit the same run only once", async () => {
     await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
 
     // Both callers use the real executor and D1 database.
+    // 両方の呼び出し元が実際の実行処理と D1 データベースを使用する。
     const results = await Promise.allSettled([
       executeFinalStagingSync(db, RUN_ID),
       executeFinalStagingSync(db, RUN_ID),
@@ -1020,9 +1035,10 @@ test("concurrent executor calls commit the same run only once", async () => {
 
     const successful = results.filter((result) => result.status === "fulfilled");
 
-    // At least one caller must observe a successful
-    // commit. The other may observe already_committed
-    // or a concurrency error.
+    // At least one caller must observe a successful commit.
+    // 少なくとも一方の呼び出し元がコミット成功を確認できること。
+    // The other may observe already_committed or a concurrency error.
+    // もう一方では already_committed または競合エラーが返ってもよい。
     assert.ok(successful.length >= 1);
 
     for (const result of successful) {
@@ -1047,13 +1063,16 @@ test("concurrent executor calls commit the same run only once", async () => {
 });
 
 /**
- * Coordinate two executor calls so that both read
- * revision 0 before either is allowed to proceed.
+ * Coordinate two executor calls so that both read revision 0 before either is allowed to proceed.
+ * 両方がリビジョン 0 を読み取るまでどちらも先に進まないよう、二つの実行呼び出しを調整する。
  *
- * Only the revision SELECT is delayed. All other
- * operations use the real Miniflare D1 database.
+ * Only the revision SELECT is delayed.
+ * リビジョンの SELECT だけを遅延させる。
+ * All other operations use the real Miniflare D1 database.
+ * その他の操作にはすべて実際の Miniflare D1 データベースを使う。
  *
  * This is test-only concurrency instrumentation.
+ * 並行実行を制御するテスト専用の仕組み。
  */
 function createSynchronizedRevisionDatabase(db) {
   let readers = 0;
@@ -1077,12 +1096,13 @@ function createSynchronizedRevisionDatabase(db) {
             return {
               async first() {
                 // Perform the real read first.
+                // 先に実際の読み取りを行う。
                 const row = await statement.first();
 
                 readers++;
 
-                // Allow both callers to continue only
-                // after both have read the same revision.
+                // Allow both callers to continue only after both have read the same revision.
+                // 両方が同じリビジョンを読み取ってから、両方の処理を再開させる。
                 if (readers === 2) {
                   releaseReaders();
                 }
@@ -1114,8 +1134,8 @@ test("executor revision guards reject competing runs after identical reads", asy
 
     const synchronizedDb = createSynchronizedRevisionDatabase(db);
 
-    // Both executors must read revision 0 before
-    // either begins its final transaction.
+    // Both executors must read revision 0 before either begins its final transaction.
+    // どちらかが最終トランザクションを開始する前に、両方の実行処理がリビジョン 0 を読み取ること。
     const results = await Promise.allSettled([
       executeFinalStagingSync(synchronizedDb, RUN_ID),
       executeFinalStagingSync(synchronizedDb, CONCURRENT_RUN_ID),
@@ -1127,8 +1147,8 @@ test("executor revision guards reject competing runs after identical reads", asy
 
     const failed = results.filter((result) => result.status === "rejected");
 
-    // Different runs must not both commit against
-    // the same synchronization revision.
+    // Different runs must not both commit against the same synchronization revision.
+    // 異なる二つの実行が同じ同期リビジョンに対して両方ともコミットされてはならない。
     assert.equal(successful.length, 1);
     assert.equal(failed.length, 1);
 
@@ -1146,13 +1166,14 @@ test("executor revision guards reject competing runs after identical reads", asy
     assert.equal(committedRuns.length, 1);
     assert.equal(verifiedRuns.length, 1);
 
-    // Confirm the winning completed-run record
-    // corresponds to the committed staging run.
+    // Confirm the winning completed-run record corresponds to the committed staging run.
+    // 成功した実行の完了レコードがコミット済みのステージング実行に対応することを確認する。
     assert.equal(state.completedRuns[0].run_id, committedRuns[0].run_id);
 
     assert.equal(successful[0].value.runId, committedRuns[0].run_id);
 
     // No partial video writes from the failed run.
+    // 失敗した実行の動画書き込みが部分的に残らないこと。
     const committedRunId = committedRuns[0].run_id;
 
     const expectedVideoIds =
@@ -1179,7 +1200,9 @@ test("preserves database state when the final commit request fails", async () =>
 
       async batch(statements) {
         // The snapshot loader uses three SELECTs.
+        // スナップショットの読み込みでは SELECT を 3 回使う。
         // This fixture's final commit is larger.
+        // このテストデータの最終コミットはそれより文の数が多い。
         if (statements.length > 3) {
           rejectedCommit = true;
           throw new Error("Simulated commit rejection");
@@ -1261,8 +1284,8 @@ test("recovers on retry when inspection fails after a successful commit", async 
     assert.equal(commitFinished, true);
     assert.equal(inspectionFailureInjected, true);
 
-    // The previous call reported uncertainty,
-    // but the transaction actually committed.
+    // The previous call reported uncertainty, but the transaction actually committed.
+    // 前回の呼び出しでは結果が不明と報告されたが、実際にはコミットされていた。
     const committedState = await readFinalCommitState(db);
 
     assert.equal(committedState.videos.length, 2);
@@ -1271,6 +1294,7 @@ test("recovers on retry when inspection fails after a successful commit", async 
     assert.equal(committedState.stagingRuns[0].state, "committed");
 
     // Retrying the same run must only inspect D1.
+    // 同じ実行の再試行では D1 の確認だけを行うこと。
     const retry = await executeFinalStagingSync(database, RUN_ID);
 
     assert.deepEqual(retry, {
@@ -1400,13 +1424,13 @@ test("benchmarks a complete 100-video staging synchronization", async () => {
 
 /**
  * BE3: Benchmark a larger complete synchronization.
+ * BE3: より大規模な同期処理全体の性能を測定する。
  *
- * This test deliberately assembles the existing
- * production SQL builders directly so we can evaluate
- * larger transactions without changing the production
- * 100-video safeguard.
+ * This test deliberately assembles the existing production SQL builders directly so we can evaluate larger transactions without changing the production 100-video safeguard.
+ * 本番の動画 100 件の安全上限を変更せずに大きなトランザクションを評価するため、本番用の既存 SQL ビルダーを直接組み合わせる。
  *
  * No production executor or size limit is modified.
+ * 本番の実行処理やサイズ制限は変更しない。
  */
 async function benchmarkLargeFinalCommit(videoCount) {
   const { db, mf } = await createDatabase();
@@ -1443,7 +1467,9 @@ async function benchmarkLargeFinalCommit(videoCount) {
     const transition = buildStagingCommittedTransition(snapshot);
 
     // Same statement order as the final commit builder.
+    // 最終コミットビルダーと同じ文の順序を使う。
     // The complete collection is committed in ONE batch.
+    // 収集データ全体を一つのバッチでコミットする。
     const statements = [registration, ...guards, ...upserts, transition];
 
     assert.equal(upserts.length, videoCount);
@@ -1459,8 +1485,8 @@ async function benchmarkLargeFinalCommit(videoCount) {
 
     const executionMs = performance.now() - executionStarted;
 
-    // Verify the same four outcomes as our original
-    // successful atomic commit integration test.
+    // Verify the same four outcomes as our original successful atomic commit integration test.
+    // 元のアトミックなコミットの正常系統合テストと同じ 4 項目を検証する。
     const storedVideos = await db
       .prepare(
         `SELECT COUNT(*) AS count
@@ -1544,7 +1570,9 @@ test("verifies a complete 1001-video collection across two chunks", async () => 
     const videos = Array.from({ length: 1001 }, (_, index) => createVideo(index));
 
     // Split the collection into two staging chunks.
+    // 収集データを二つのステージング用チャンクに分割する。
     // Each chunk remains within the 1000-video limit.
+    // 各チャンクの動画数は上限の 1000 件以内に収める。
     const chunks = [videos.slice(0, 600), videos.slice(600)];
 
     assert.deepEqual(
@@ -1581,6 +1609,7 @@ test("verifies a complete 1001-video collection across two chunks", async () => 
       .run();
 
     // Stage both chunks under the SAME run ID.
+    // 両チャンクを同じ実行 ID でステージングする。
     for (let index = 0; index < chunks.length; index++) {
       await stageVideoChunk(db, {
         runId: RUN_ID,
@@ -1602,15 +1631,15 @@ test("verifies a complete 1001-video collection across two chunks", async () => 
     assert.equal(snapshot.verification.chunkCount, 2);
     assert.equal(snapshot.verification.videoIdsSha256, fingerprint);
 
-    // Check that no videos disappeared or duplicated
-    // when reconstructing the staged collection.
+    // Check that no videos disappeared or duplicated when reconstructing the staged collection.
+    // ステージング済みの収集データを復元した際に動画の欠落や重複がないことを確認する。
     assert.deepEqual(
       snapshot.videos.map((video) => video.contentId),
       videos.map((video) => video.contentId),
     );
 
-    // Confirm that the existing validator can process
-    // the reconstructed collection in bounded groups.
+    // Confirm that the existing validator can process the reconstructed collection in bounded groups.
+    // 既存の検証処理が復元した収集データを上限内のグループに分けて処理できることを確認する。
     const validated = buildValidatedStagingPayloads(snapshot.videos, STATUS);
 
     assert.equal(validated.videoCount, 1001);
@@ -1620,8 +1649,8 @@ test("verifies a complete 1001-video collection across two chunks", async () => 
       [1000, 1],
     );
 
-    // The production executor must still reject this
-    // collection until the size safeguard is updated.
+    // The production executor must still reject this collection until the size safeguard is updated.
+    // サイズの安全上限が更新されるまで、本番の実行処理は引き続きこの収集データを拒否すること。
     await assert.rejects(
       executeFinalStagingSync(db, RUN_ID),
       /exceeds initial atomic commit limit/,
@@ -1688,7 +1717,9 @@ test("rolls back a 500-video transaction when the final transition fails", async
     const transition = buildStagingCommittedTransition(snapshot);
 
     // Force the final transition to fail.
+    // 最後の状態遷移を強制的に失敗させる。
     // This statement runs AFTER all 500 upserts.
+    // この文は 500 件すべての UPSERT の後に実行される。
     const invalidTransition = {
       ...transition,
       params: [...transition.params],
@@ -1713,10 +1744,15 @@ test("rolls back a 500-video transaction when the final transition fails", async
     const after = await readFinalCommitState(db);
 
     // Every write must roll back, including:
+    // 以下を含むすべての書き込みがロールバックされること。
     // - completed-run registration
+    // - 完了済み実行の登録
     // - revision increment
+    // - リビジョンの加算
     // - all 500 video upserts
+    // - 500 件すべての動画 UPSERT
     // - staging state transition
+    // - ステージングの状態遷移
     assert.deepEqual(after, before);
 
     assert.equal(after.videos.length, 0);
@@ -1744,8 +1780,8 @@ test("atomically commits a 1200-video collection across three staging chunks", a
   try {
     const videos = Array.from({ length: 1200 }, (_, index) => createVideo(index));
 
-    // Use smaller staging chunks rather than
-    // treating each upload as a separate sync.
+    // Use smaller staging chunks rather than treating each upload as a separate sync.
+    // アップロードごとに別の同期として扱わず、小さなステージング用チャンクを使う。
     const chunks = [videos.slice(0, 400), videos.slice(400, 800), videos.slice(800)];
 
     assert.deepEqual(
@@ -1756,6 +1792,7 @@ test("atomically commits a 1200-video collection across three staging chunks", a
     const fingerprint = await sha256(JSON.stringify(videos.map((video) => video.contentId).sort()));
 
     // Initialize the synchronization revision.
+    // 同期リビジョンを初期化する。
     await db
       .prepare(
         `INSERT INTO video_sync_state
@@ -1765,8 +1802,8 @@ test("atomically commits a 1200-video collection across three staging chunks", a
       .bind(STATUS, 0)
       .run();
 
-    // Register one logical collection containing
-    // three staging chunks.
+    // Register one logical collection containing three staging chunks.
+    // 三つのステージング用チャンクを含む一つの論理的な収集データを登録する。
     await db
       .prepare(
         `INSERT INTO video_sync_staging_runs
@@ -1803,6 +1840,7 @@ test("atomically commits a 1200-video collection across three staging chunks", a
     const preparationMs = performance.now() - preparationStarted;
 
     // Read the actual verified records from D1.
+    // D1 から実際の検証済みレコードを読み取る。
     const snapshotStarted = performance.now();
 
     const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
@@ -1825,8 +1863,8 @@ test("atomically commits a 1200-video collection across three staging chunks", a
       [1000, 200],
     );
 
-    // Assemble the existing guarded SQL without
-    // changing the production 100-video limit.
+    // Assemble the existing guarded SQL without changing the production 100-video limit.
+    // 本番の動画 100 件の上限を変更せず、既存のガード付き SQL を組み立てる。
     const registration = buildVerifiedVideoSyncRegistration(snapshot.verification);
 
     const guards = buildRevisionGuards(STATUS, 0);
@@ -1847,11 +1885,13 @@ test("atomically commits a 1200-video collection across three staging chunks", a
     const executionStarted = performance.now();
 
     // One atomic transaction for the entire collection.
+    // 収集データ全体を一つのアトミックなトランザクションで処理する。
     await db.batch(prepared);
 
     const executionMs = performance.now() - executionStarted;
 
     // Verify all four database outcomes.
+    // データベースの処理結果を 4 項目すべて検証する。
     const stored = await db
       .prepare(
         `SELECT COUNT(*) AS count
@@ -1901,6 +1941,7 @@ test("atomically commits a 1200-video collection across three staging chunks", a
     assert.equal(staging.state, "committed");
 
     // Confirm no video IDs were duplicated or lost.
+    // 動画 ID の重複や欠落がないことを確認する。
     const distinct = await db
       .prepare(
         `SELECT COUNT(DISTINCT video_id) AS count

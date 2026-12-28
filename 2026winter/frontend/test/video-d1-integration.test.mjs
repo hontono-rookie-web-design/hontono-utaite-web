@@ -17,6 +17,7 @@ const migrations = [
 
 async function createTestDatabase() {
   // Create an isolated local D1 database for this test.
+  // このテスト専用の独立したローカル D1 データベースを作成する。
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -38,18 +39,23 @@ async function createTestDatabase() {
     const db = await mf.getD1Database("DB");
 
     // Apply the actual BE3 migrations.
+    // 実際の BE3 マイグレーションを適用する。
     for (const filename of migrations) {
       const sql = readFileSync(new URL(filename, import.meta.url), "utf8").replace(/^\uFEFF/, "");
 
       // Remove full-line comments and join multiline SQL.
+      // コメントだけの行を除き、複数行の SQL を連結する。
       // D1's exec() cannot directly process these migrations.
+      // D1 の exec() ではこれらのマイグレーションを直接処理できない。
       const cleanedSql = sql
         .split(/\r?\n/)
         .filter((line) => !line.trim().startsWith("--"))
         .join(" ");
 
       // Our current migrations use ordinary CREATE statements.
+      // 現在のマイグレーションでは通常の CREATE 文を使用している。
       // This is not intended as a general-purpose SQL parser.
+      // 汎用 SQL パーサーとしての使用は想定していない。
       const statements = cleanedSql
         .split(";")
         .map((statement) => statement.trim())
@@ -60,6 +66,7 @@ async function createTestDatabase() {
       }
 
       // Apply each migration atomically.
+      // 各マイグレーションをアトミックに適用する。
       await db.batch(statements.map((statement) => db.prepare(statement)));
     }
 
@@ -149,6 +156,7 @@ async function readVideo(db) {
 
 // ------------------------------------------------------------
 // Complete synchronization
+// 同期処理全体
 // ------------------------------------------------------------
 
 test("runs the complete sync service against local D1", async () => {
@@ -177,6 +185,7 @@ test("runs the complete sync service against local D1", async () => {
 
 // ------------------------------------------------------------
 // Stale revision protection
+// 古いリビジョンによる更新の防止
 // ------------------------------------------------------------
 
 test("rejects a stale plan without modifying videos", async () => {
@@ -190,6 +199,7 @@ test("rejects a stale plan without modifying videos", async () => {
     const plan = await buildVideoSyncPlan(db, snapshot.payload, { fetchComplete: true });
 
     // Simulate another synchronization advancing the revision.
+    // 別の同期処理がリビジョンを進める状況を再現する。
     await db
       .prepare(
         `UPDATE video_sync_state
@@ -200,6 +210,7 @@ test("rejects a stale plan without modifying videos", async () => {
       .run();
 
     // The stale plan must fail without inserting the video.
+    // 古い計画の実行は動画を挿入せずに失敗すること。
     await assert.rejects(executeVideoSyncPlan(db, plan), /NOT NULL|constraint/i);
 
     assert.equal(await readRevision(db), 6);
@@ -211,6 +222,7 @@ test("rejects a stale plan without modifying videos", async () => {
 
 // ------------------------------------------------------------
 // Missing synchronization state protection
+// 同期状態が存在しない場合の保護
 // ------------------------------------------------------------
 
 test("rejects missing state without modifying videos", async () => {
@@ -224,6 +236,7 @@ test("rejects missing state without modifying videos", async () => {
     const plan = await buildVideoSyncPlan(db, snapshot.payload, { fetchComplete: true });
 
     // Simulate removal of the state row after planning.
+    // 計画作成後に同期状態の行が削除される状況を再現する。
     await db
       .prepare(
         `DELETE FROM video_sync_state
@@ -233,6 +246,7 @@ test("rejects missing state without modifying videos", async () => {
       .run();
 
     // The missing-state guard must prevent video writes.
+    // 同期状態の欠落を検出するガードが動画の書き込みを防ぐこと。
     await assert.rejects(executeVideoSyncPlan(db, plan), /NOT NULL|constraint/i);
 
     assert.equal(await readRevision(db), undefined);
@@ -282,7 +296,9 @@ test("rejects a duplicate run without changing videos or revision", async () => 
     assert.equal(await readRevision(db), 6);
 
     // Create a fresh plan, but reuse the original run ID.
+    // 元の実行 ID を再利用して新しい計画を作成する。
     // The duplicate must fail even with the current revision.
+    // 現在のリビジョンでも実行 ID が重複していれば失敗すること。
     const secondPlan = await buildVideoSyncPlan(db, request.payload, { fetchComplete: true });
 
     await assert.rejects(
@@ -312,6 +328,7 @@ test("rolls back run registration when revision guard fails", async () => {
     const plan = await buildVideoSyncPlan(db, request.payload, { fetchComplete: true });
 
     // Simulate another synchronization changing the revision.
+    // 別の同期処理がリビジョンを変更する状況を再現する。
     await db
       .prepare(
         `UPDATE video_sync_state
@@ -324,6 +341,7 @@ test("rolls back run registration when revision guard fails", async () => {
     await assert.rejects(executeRegisteredVideoSyncPlan(db, plan, request), /NOT NULL|constraint/i);
 
     // Registration must also be rolled back.
+    // 実行登録もロールバックされること。
     assert.equal(await countRegisteredRuns(db), 0);
     assert.equal(await readRevision(db), 6);
     assert.equal(await readVideo(db), null);

@@ -26,12 +26,13 @@ async function sha256(text) {
 
 /**
  * Split our migration files into executable statements.
+ * マイグレーションファイルを実行可能な文に分割する。
  *
- * CREATE TRIGGER ... BEGIN ... END contains internal
- * semicolons, so it must be treated as one statement.
+ * CREATE TRIGGER ... BEGIN ... END contains internal semicolons, so it must be treated as one statement.
+ * CREATE TRIGGER ... BEGIN ... END は内部にセミコロンを含むため、一つの文として扱うこと。
  *
- * This helper is specific to the project's current
- * migration format, not a general SQL parser.
+ * This helper is specific to the project's current migration format, not a general SQL parser.
+ * このヘルパーはプロジェクトの現行マイグレーション形式専用であり、汎用 SQL パーサーではない。
  */
 function splitMigration(sql) {
   const statements = [];
@@ -85,6 +86,7 @@ async function createDatabase() {
     const db = await mf.getD1Database("DB");
 
     // Apply the staging schema and explicit ordering migration.
+    // ステージングスキーマと順序を明示するマイグレーションを適用する。
     const migrations = [
       "../../backend/migrations/0004_create_video_sync_staging.sql",
       "../../backend/migrations/0005_add_staging_video_index.sql",
@@ -170,6 +172,7 @@ test("verifies a complete staged collection", async () => {
     assert.equal(result.videoIdsSha256, digest);
 
     // Verification must not modify the staging state.
+    // 検証によってステージング状態が変わらないこと。
     const run = await db
       .prepare(
         `SELECT state
@@ -363,6 +366,7 @@ test("returns the verified staging revision", async () => {
     const result = await verifyStagedVideoCollection(db, RUN_ID);
 
     // Two chunk inserts and three video inserts.
+    // チャンクを 2 件、動画を 3 件挿入する。
     assert.equal(result.stagingRevision, 5);
 
     const row = await db
@@ -389,8 +393,8 @@ test("returns a new revision after a valid staging mutation", async () => {
 
     const before = await verifyStagedVideoCollection(db, RUN_ID);
 
-    // A harmless metadata update still counts as a
-    // staging mutation and must increase the revision.
+    // A harmless metadata update still counts as a staging mutation and must increase the revision.
+    // 無害なメタデータ更新もステージングの変更に含まれ、リビジョンが増えること。
     await db
       .prepare(
         `UPDATE video_sync_staging_chunks
@@ -503,8 +507,8 @@ test("rejects a mutation between verification and transition", async () => {
     await createRun(db);
     await stageCompleteCollection(db);
 
-    // Simulate a concurrent write happening immediately
-    // before the guarded UPDATE executes.
+    // Simulate a concurrent write happening immediately before the guarded UPDATE executes.
+    // ガード付き UPDATE の実行直前に別の書き込みが発生する状況を再現する。
     const concurrentDatabase = {
       prepare(sql) {
         const statement = db.prepare(sql);
@@ -590,6 +594,7 @@ test("inserts a staging chunk through the retry executor", async () => {
       .first();
 
     // One chunk insert and two video inserts.
+    // チャンクを 1 件、動画を 2 件挿入する。
     assert.equal(row.staging_revision, 3);
   } finally {
     await mf.dispose();

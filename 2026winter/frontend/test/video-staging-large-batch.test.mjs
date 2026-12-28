@@ -1,11 +1,16 @@
 /**
  * BE3: Local D1 large-batch performance experiments.
+ * BE3: ローカル D1 での大規模バッチの性能実験。
  *
  * Uses actual video upsert SQL and the videos schema.
+ * 実際の動画 UPSERT 用 SQL と videos スキーマを使用する。
  *
  * No remote D1 access.
+ * リモート D1 にはアクセスしない。
  * No production modifications.
+ * 本番環境は変更しない。
  * Does not change the final commit size limit.
+ * 最終コミットのサイズ上限は変更しない。
  */
 
 import assert from "node:assert/strict";
@@ -58,15 +63,15 @@ async function createDatabase() {
   try {
     const db = await mf.getD1Database("DB");
 
-    // Only the videos schema is necessary for this
-    // isolated upsert performance experiment.
+    // Only the videos schema is necessary for this isolated upsert performance experiment.
+    // この独立した UPSERT 性能実験には videos スキーマのみが必要。
     const sql = readFileSync(SCHEMA_PATH, "utf8");
 
-    // Migration 0001 contains ordinary CREATE TABLE /
-    // CREATE INDEX statements, without trigger bodies.
+    // Migration 0001 contains ordinary CREATE TABLE / CREATE INDEX statements, without trigger bodies.
+    // マイグレーション 0001 には通常の CREATE TABLE / CREATE INDEX 文があり、トリガー本体は含まれない。
     //
-    // Remove full-line SQL comments and execute each
-    // complete statement individually.
+    // Remove full-line SQL comments and execute each complete statement individually.
+    // SQL コメントだけの行を除き、完全な文を一つずつ実行する。
     const statements = sql
       .split(/\r?\n/)
       .filter((line) => !/^\s*--/.test(line))
@@ -88,10 +93,12 @@ async function createDatabase() {
 
 /**
  * Measure real video upsert statements in one D1 batch.
+ * 実際の動画 UPSERT 文の性能を一つの D1 バッチで測定する。
  *
- * These measurements help establish a safe initial
- * batch size. They do not include staging verification,
- * HTTP overhead, or final commit registration.
+ * These measurements help establish a safe initial batch size.
+ * 測定結果を安全な初期バッチサイズの決定に役立てる。
+ * They do not include staging verification, HTTP overhead, or final commit registration.
+ * ステージングの検証、HTTP のオーバーヘッド、最終コミットの登録は測定に含めない。
  */
 async function measureUpsertBatch(videoCount) {
   const { mf, db } = await createDatabase();
@@ -112,8 +119,9 @@ async function measureUpsertBatch(videoCount) {
     assert.equal(statements.length, videoCount);
 
     // Check individual statement limits.
-    // D1's parameter and SQL length limits apply
-    // to each statement separately.
+    // 文ごとの上限を確認する。
+    // D1's parameter and SQL length limits apply to each statement separately.
+    // D1 のパラメータ数と SQL 長の上限は各文に個別に適用される。
     const encoder = new TextEncoder();
 
     let maxParameters = 0;
@@ -139,6 +147,7 @@ async function measureUpsertBatch(videoCount) {
     const executionStarted = performance.now();
 
     // Exactly one transactional batch.
+    // トランザクションとして実行するバッチは一つだけ。
     await db.batch(prepared);
 
     const executionMs = performance.now() - executionStarted;

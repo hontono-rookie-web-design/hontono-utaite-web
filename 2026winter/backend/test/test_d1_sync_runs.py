@@ -1,5 +1,7 @@
 
-"""BE3: Tests for synchronization run replay protection."""
+"""BE3: Tests for synchronization run replay protection.
+BE3: 同期実行のリプレイ防止のテスト。
+"""
 
 import sqlite3
 from pathlib import Path
@@ -135,6 +137,7 @@ def test_rolls_back_run_registration_on_failure(db):
             insert_run(db)
 
             # Simulate a later statement failing.
+            # 後続の文が失敗する状況を再現する。
             db.execute(
                 """
                 INSERT INTO video_sync_runs

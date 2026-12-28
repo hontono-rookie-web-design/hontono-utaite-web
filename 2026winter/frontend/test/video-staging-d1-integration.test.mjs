@@ -18,6 +18,7 @@ function readMigration(path) {
   const sql = readFileSync(new URL(path, import.meta.url), "utf8");
 
   // Remove full-line SQL comments before splitting.
+  // 分割前に SQL コメントだけの行を除く。
   return sql
     .split("\n")
     .filter((line) => !line.trim().startsWith("--"))
@@ -229,7 +230,9 @@ test("rolls back a chunk when a video already exists", async () => {
     );
 
     // sm003 is new, but sm001 already belongs to chunk 0.
+    // sm003 は新規だが、sm001 はすでにチャンク 0 に属している。
     // The new video insertion must also roll back.
+    // 新規動画の挿入もロールバックされること。
     await assert.rejects(
       stageVideoChunk(
         db,

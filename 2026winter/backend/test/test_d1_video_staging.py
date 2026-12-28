@@ -1,4 +1,6 @@
-"""BE3: SQLite tests for D1 video staging schema."""
+"""BE3: SQLite tests for D1 video staging schema.
+BE3: D1 動画ステージングスキーマの SQLite テスト。
+"""
 
 import sqlite3
 from pathlib import Path
@@ -17,6 +19,7 @@ def db():
     connection = sqlite3.connect(":memory:")
 
     # SQLite requires explicit foreign-key enforcement.
+    # SQLite では外部キー制約を明示的に有効化する必要がある。
     connection.execute("PRAGMA foreign_keys = ON")
 
     for filename in (

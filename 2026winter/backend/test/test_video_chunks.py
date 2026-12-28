@@ -1,4 +1,6 @@
-"""BE3: Tests for verified collection chunking."""
+"""BE3: Tests for verified collection chunking.
+BE3: 検証済み収集データのチャンク分割のテスト。
+"""
 
 import json
 
