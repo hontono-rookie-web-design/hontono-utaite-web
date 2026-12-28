@@ -27,6 +27,14 @@ import { buildStagingCommittedTransition } from "../src/lib/d1/video-staging-fin
 import { handleVideoSyncHttpRequest } from "../src/lib/d1/video-sync-http.ts";
 import { createFinalStagingHttpExecution } from "../src/lib/d1/video-sync-http-execution.ts";
 
+import { createHash } from "node:crypto";
+
+import { uploadStagingCollection } from "../src/lib/d1/video-staging-upload-coordinator.ts";
+
+import { registerStagingCollection } from "../src/lib/d1/video-staging-registration-retry.ts";
+
+import { uploadStagingChunk } from "../src/lib/d1/video-staging-retry.ts";
+
 const MIGRATIONS = [
   "0001_create_videos.sql",
   "0002_create_sync_state.sql",
@@ -2249,6 +2257,235 @@ test("commits a verified D1 collection through the authenticated HTTP adapter", 
         disabledByDefault: true,
       }),
     );
+  } finally {
+    await mf.dispose();
+  }
+});
+
+/**
+ * Build a small, deterministic staging collection for coordinator tests.
+ * コーディネーターのテスト用に小規模で再現可能なステージングデータを生成する。
+ */
+function createCoordinatorFixture() {
+  const runId = "456789ab-1234-4123-8123-123456789abc";
+
+  const videos = [
+    { contentId: "sm910001", title: "Coordinator Video 1" },
+    { contentId: "sm910002", title: "Coordinator Video 2" },
+    { contentId: "sm910003", title: "Coordinator Video 3" },
+  ];
+
+  const canonicalIds = JSON.stringify(videos.map((video) => video.contentId).sort());
+
+  const fingerprint = createHash("sha256").update(canonicalIds, "utf8").digest("hex");
+
+  const chunks = [
+    {
+      runId,
+      chunkIndex: 0,
+      videos: videos.slice(0, 2),
+    },
+    {
+      runId,
+      chunkIndex: 1,
+      videos: videos.slice(2),
+    },
+  ];
+
+  return {
+    registration: {
+      runId,
+      status: "ルーキー",
+      source: "niconico",
+      collectedAt: "2026-12-29T00:00:00.000Z",
+      expectedVideoCount: videos.length,
+      expectedChunkCount: chunks.length,
+      videoIdsSha256: fingerprint,
+    },
+    chunks,
+  };
+}
+
+test("BE3 coordinator uploads and verifies a collection in real D1", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    const input = createCoordinatorFixture();
+
+    const result = await uploadStagingCollection(db, input);
+
+    assert.equal(result.registrationOutcome, "registered");
+    assert.equal(result.uploadedChunks, 2);
+    assert.equal(result.alreadyReceivedChunks, 0);
+
+    // Verify the complete staged collection using the actual D1 records.
+    // 実際の D1 レコードを使用してステージング済みの収集データ全体を検証する。
+    const verified = await markStagedCollectionVerified(db, input.registration.runId);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, 3);
+    assert.equal(verified.chunkCount, 2);
+    assert.equal(verified.videoIdsSha256, input.registration.videoIdsSha256);
+
+    const stored = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM video_sync_staging_videos
+         WHERE run_id = ?`,
+      )
+      .bind(input.registration.runId)
+      .first();
+
+    assert.equal(stored.count, 3);
+
+    // Staging must not modify the main videos table.
+    // ステージング処理ではメインの videos テーブルを変更しないこと。
+    const production = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
+
+    assert.equal(production.count, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("BE3 coordinator resumes interrupted uploads without duplicates", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    const input = createCoordinatorFixture();
+
+    // Simulate a process interruption after the first chunk commits.
+    // 最初のチャンクのコミット後に処理が中断した状況を再現する。
+    await registerStagingCollection(db, input.registration);
+    await uploadStagingChunk(db, input.chunks[0]);
+
+    // Retry the entire upload plan with the same run identity.
+    // 同じ実行 ID を使用してアップロード計画全体を再試行する。
+    const resumed = await uploadStagingCollection(db, input);
+
+    assert.equal(resumed.registrationOutcome, "already_registered");
+    assert.equal(resumed.uploadedChunks, 1);
+    assert.equal(resumed.alreadyReceivedChunks, 1);
+
+    const verified = await markStagedCollectionVerified(db, input.registration.runId);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, 3);
+
+    const stored = await db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total,
+           COUNT(DISTINCT video_id) AS distinct_count
+         FROM video_sync_staging_videos
+         WHERE run_id = ?`,
+      )
+      .bind(input.registration.runId)
+      .first();
+
+    assert.equal(stored.total, 3);
+    assert.equal(stored.distinct_count, 3);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("BE3 coordinator rejects conflicting retries in real D1", async () => {
+  const { mf, db } = await createDatabase();
+
+  try {
+    const input = createCoordinatorFixture();
+
+    await uploadStagingCollection(db, input);
+
+    // The same run ID must not accept different manifest metadata.
+    // 同じ実行 ID に異なるマニフェスト情報を登録できないこと。
+    const conflictingRegistration = {
+      ...input,
+      registration: {
+        ...input.registration,
+        collectedAt: "2026-12-28T00:00:00.000Z",
+      },
+    };
+
+    await assert.rejects(
+      uploadStagingCollection(db, conflictingRegistration),
+      /conflicts with existing metadata/,
+    );
+
+    // An altered chunk must not overwrite previously staged videos.
+    // 変更されたチャンクで保存済み動画を上書きできないこと。
+    const conflictingChunk = {
+      ...input,
+      chunks: input.chunks.map((chunk) => ({
+        ...chunk,
+        videos: chunk.videos.map((video) => ({ ...video })),
+      })),
+    };
+
+    conflictingChunk.chunks[0].videos[0].title = "Altered Title";
+
+    await assert.rejects(uploadStagingCollection(db, conflictingChunk), /conflict/i);
+
+    const verified = await markStagedCollectionVerified(db, input.registration.runId);
+
+    assert.equal(verified.videoCount, 3);
+
+    const original = await db
+      .prepare(
+        `SELECT payload_json
+         FROM video_sync_staging_videos
+         WHERE run_id = ? AND video_id = ?`,
+      )
+      .bind(input.registration.runId, "sm910001")
+      .first();
+
+    assert.equal(JSON.parse(original.payload_json).title, "Coordinator Video 1");
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("BE3 Python-generated staging fixture is accepted by local D1", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    // Load the exact fixture generated by the Python backend.
+    // Python バックエンドが生成したフィクスチャをそのまま読み込む。
+    const fixture = JSON.parse(
+      readFileSync(
+        new URL("../../backend/test/fixtures/staging_contract.json", import.meta.url),
+        "utf8",
+      ),
+    );
+
+    // Confirm the Python manifest agrees with its chunk contents.
+    // Python のマニフェストとチャンク内容が一致することを確認する。
+    const videos = fixture.chunks.flatMap((chunk) => chunk.videos);
+
+    assert.equal(videos.length, fixture.registration.expectedVideoCount);
+    assert.equal(fixture.chunks.length, fixture.registration.expectedChunkCount);
+
+    // Exercise the actual registration and upload coordinator.
+    // 実際の登録・アップロードコーディネーターを実行する。
+    const uploaded = await uploadStagingCollection(db, fixture);
+
+    assert.equal(uploaded.registrationOutcome, "registered");
+    assert.equal(uploaded.uploadedChunks, fixture.registration.expectedChunkCount);
+
+    // Verify the staged records with the TypeScript D1 implementation.
+    // TypeScript の D1 実装でステージング済みレコードを検証する。
+    const verified = await markStagedCollectionVerified(db, fixture.registration.runId);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoIdsSha256, fixture.registration.videoIdsSha256);
+    assert.equal(verified.videoCount, fixture.registration.expectedVideoCount);
+
+    // Confirm staging has not written to the live videos table.
+    // ステージングがメインの videos テーブルに書き込んでいないことを確認する。
+    const stored = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
+
+    assert.equal(stored.count, 0);
   } finally {
     await mf.dispose();
   }
