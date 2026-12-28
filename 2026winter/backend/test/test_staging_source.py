@@ -140,3 +140,84 @@ def test_stops_when_verified_collection_fails():
     # 収集に失敗した場合、後続の処理を実行してはならない。
     enrichment.assert_not_called()
     classification.assert_not_called()
+
+
+def test_uses_real_exclusion_list_classification():
+    """Apply the existing exclusion rules to a verified collection.
+    検証済みの収集データに既存の除外リスト判定を適用する。
+    """
+    sheet_rows = [
+        {"video_id": "sm100001", "move_to": "rookie"},
+        {"video_id": "sm100002", "move_to": "除外"},
+    ]
+
+    with (
+        patch(
+            "lib.staging_source.fetch_verified_videos",
+            return_value=make_collection(),
+        ),
+        patch(
+            "lib.staging_source.niconico.attach_username_and_thumbnail",
+            side_effect=enrich,
+        ),
+        patch(
+            "scripts.fetch_videos.sheet_client.fetch_sheet_data",
+            return_value=sheet_rows,
+        ) as fetch_sheet,
+    ):
+        # Do not mock classify_videos: exercise the actual implementation.
+        # classify_videos はモックせず、実際の処理を検証する。
+        plan = run_adapter()
+
+    fetch_sheet.assert_called_once_with(EXCLUSION_SHEET)
+
+    videos = plan.collection.chunks[0].videos
+
+    assert len(videos) == 2
+    assert videos[0]["status"] == STATUS
+    assert videos[0]["excluded"] is False
+    assert videos[1]["status"] == STATUS
+    assert videos[1]["excluded"] is True
+
+
+def test_preserves_verified_ids_with_real_classification():
+    """Ensure the real classification keeps all verified video IDs.
+    実際の分類処理が検証済みのすべての動画 ID を保持すること。
+    """
+    sheet_rows = [
+        {"video_id": "sm100001", "move_to": ""},
+    ]
+
+    collection = make_collection()
+
+    with (
+        patch(
+            "lib.staging_source.fetch_verified_videos",
+            return_value=collection,
+        ),
+        patch(
+            "lib.staging_source.niconico.attach_username_and_thumbnail",
+            side_effect=enrich,
+        ),
+        patch(
+            "scripts.fetch_videos.sheet_client.fetch_sheet_data",
+            return_value=sheet_rows,
+        ),
+    ):
+        plan = run_adapter()
+
+    videos = plan.collection.chunks[0].videos
+
+    # An empty destination means excluded under the existing rules.
+    # 既存のルールでは移動先が空欄の場合は除外扱いになる。
+    assert videos[0]["excluded"] is True
+    assert videos[1]["excluded"] is False
+
+    assert [video["contentId"] for video in videos] == [
+        "sm100001",
+        "sm100002",
+    ]
+
+    # The original verified collection must remain unchanged.
+    # 元の検証済み収集データは変更されてはならない。
+    assert all("excluded" not in video for video in collection.videos)
