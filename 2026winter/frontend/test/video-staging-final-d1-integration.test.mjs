@@ -1150,3 +1150,195 @@ test("executor revision guards reject competing runs after identical reads", asy
     await mf.dispose();
   }
 });
+
+test("preserves database state when the final commit request fails", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    let rejectedCommit = false;
+
+    const database = {
+      prepare(sql) {
+        return db.prepare(sql);
+      },
+
+      async batch(statements) {
+        // The snapshot loader uses three SELECTs.
+        // This fixture's final commit is larger.
+        if (statements.length > 3) {
+          rejectedCommit = true;
+          throw new Error("Simulated commit rejection");
+        }
+
+        return db.batch(statements);
+      },
+    };
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(executeFinalStagingSync(database, RUN_ID), /Simulated commit rejection/);
+
+    assert.equal(rejectedCommit, true);
+
+    const after = await readFinalCommitState(db);
+
+    assert.deepEqual(after, before);
+    assert.equal(after.videos.length, 0);
+    assert.equal(after.completedRuns.length, 0);
+    assert.equal(after.stagingRuns[0].state, "verified");
+    assert.equal(after.syncState[0].revision, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("recovers on retry when inspection fails after a successful commit", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const fingerprint = await createFinalCommitFixtures(db, [createVideo(1), createVideo(2)]);
+
+    let commitFinished = false;
+    let inspectionFailureInjected = false;
+
+    const database = {
+      prepare(sql) {
+        const statement = db.prepare(sql);
+
+        if (/LEFT JOIN video_sync_runs/i.test(sql)) {
+          return {
+            bind(...params) {
+              const bound = statement.bind(...params);
+
+              return {
+                async first() {
+                  if (commitFinished && !inspectionFailureInjected) {
+                    inspectionFailureInjected = true;
+                    throw new Error("Simulated status read failure");
+                  }
+
+                  return bound.first();
+                },
+              };
+            },
+          };
+        }
+
+        return statement;
+      },
+
+      async batch(statements) {
+        const result = await db.batch(statements);
+
+        if (statements.length > 3) {
+          commitFinished = true;
+        }
+
+        return result;
+      },
+    };
+
+    await assert.rejects(
+      executeFinalStagingSync(database, RUN_ID),
+      /committed state could not be confirmed/,
+    );
+
+    assert.equal(commitFinished, true);
+    assert.equal(inspectionFailureInjected, true);
+
+    // The previous call reported uncertainty,
+    // but the transaction actually committed.
+    const committedState = await readFinalCommitState(db);
+
+    assert.equal(committedState.videos.length, 2);
+    assert.equal(committedState.syncState[0].revision, 1);
+    assert.equal(committedState.completedRuns.length, 1);
+    assert.equal(committedState.stagingRuns[0].state, "committed");
+
+    // Retrying the same run must only inspect D1.
+    const retry = await executeFinalStagingSync(database, RUN_ID);
+
+    assert.deepEqual(retry, {
+      runId: RUN_ID,
+      outcome: "already_committed",
+      videoCount: 2,
+      videoIdsSha256: fingerprint,
+    });
+
+    const afterRetry = await readFinalCommitState(db);
+
+    assert.deepEqual(afterRetry, committedState);
+  } finally {
+    await mf.dispose();
+  }
+});
+
+test("preserves both errors when commit and recovery inspection fail", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    await createFinalCommitFixtures(db, [createVideo(1)]);
+
+    let commitAttempted = false;
+
+    const database = {
+      prepare(sql) {
+        const statement = db.prepare(sql);
+
+        if (/LEFT JOIN video_sync_runs/i.test(sql)) {
+          return {
+            bind(...params) {
+              const bound = statement.bind(...params);
+
+              return {
+                async first() {
+                  if (commitAttempted) {
+                    throw new Error("Simulated recovery inspection failure");
+                  }
+
+                  return bound.first();
+                },
+              };
+            },
+          };
+        }
+
+        return statement;
+      },
+
+      async batch(statements) {
+        if (statements.length > 3) {
+          commitAttempted = true;
+          throw new Error("Simulated transaction failure");
+        }
+
+        return db.batch(statements);
+      },
+    };
+
+    const before = await readFinalCommitState(db);
+
+    await assert.rejects(executeFinalStagingSync(database, RUN_ID), (error) => {
+      assert.ok(error instanceof AggregateError);
+
+      assert.match(error.message, /outcome is uncertain/);
+
+      assert.equal(error.errors.length, 2);
+
+      assert.match(error.errors[0].message, /Simulated transaction failure/);
+
+      assert.match(error.errors[1].message, /Simulated recovery inspection failure/);
+
+      return true;
+    });
+
+    assert.equal(commitAttempted, true);
+
+    const after = await readFinalCommitState(db);
+    assert.deepEqual(after, before);
+  } finally {
+    await mf.dispose();
+  }
+});

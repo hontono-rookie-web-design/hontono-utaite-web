@@ -149,7 +149,29 @@ export async function executeFinalStagingSync(
   // failure of the transport response alone.
   //
   // Check the authoritative stored registries.
-  const finalStatus = await inspectFinalSyncRetry(database, commit.runId);
+
+  // The final inspection can fail independently of
+  // the transaction itself.
+  //
+  // If both operations fail, preserve both errors.
+  // Never report a commit without a verified stored
+  // outcome.
+  let finalStatus: Awaited<ReturnType<typeof inspectFinalSyncRetry>>;
+
+  try {
+    finalStatus = await inspectFinalSyncRetry(database, commit.runId);
+  } catch (inspectionError) {
+    if (batchError !== null) {
+      throw new AggregateError(
+        [batchError, inspectionError],
+        "Final synchronization outcome is uncertain",
+      );
+    }
+
+    throw new FinalSyncExecutionError(
+      "Final synchronization committed state could not be confirmed",
+    );
+  }
 
   if (finalStatus.state === "committed") {
     if (
