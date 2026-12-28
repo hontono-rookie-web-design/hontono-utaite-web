@@ -14,6 +14,16 @@ import { buildStagingFinalCommitBatch } from "../src/lib/d1/video-staging-final-
 
 import { executeFinalStagingSync } from "../src/lib/d1/video-staging-final-executor.ts";
 
+import { buildVerifiedVideoSyncRegistration } from "../src/lib/d1/video-staging-commit.ts";
+
+import { buildValidatedStagingPayloads } from "../src/lib/d1/video-staging-payload.ts";
+
+import { buildVideoUpserts } from "../src/lib/d1/video-sql.ts";
+
+import { buildRevisionGuards } from "../src/lib/d1/video-revision-batch.ts";
+
+import { buildStagingCommittedTransition } from "../src/lib/d1/video-staging-final-commit.ts";
+
 const MIGRATIONS = [
   "0001_create_videos.sql",
   "0002_create_sync_state.sql",
@@ -1383,4 +1393,143 @@ test("benchmarks a complete 100-video staging synchronization", async () => {
   } finally {
     await mf.dispose();
   }
+});
+
+/**
+ * BE3: Benchmark a larger complete synchronization.
+ *
+ * This test deliberately assembles the existing
+ * production SQL builders directly so we can evaluate
+ * larger transactions without changing the production
+ * 100-video safeguard.
+ *
+ * No production executor or size limit is modified.
+ */
+async function benchmarkLargeFinalCommit(videoCount) {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videos = Array.from({ length: videoCount }, (_, index) => createVideo(index));
+
+    const preparationStarted = performance.now();
+
+    const fingerprint = await createFinalCommitFixtures(db, videos);
+
+    const preparationMs = performance.now() - preparationStarted;
+
+    const snapshotStarted = performance.now();
+
+    const snapshot = await loadVerifiedStagingSnapshot(db, RUN_ID);
+
+    assert.equal(snapshot.verification.videoCount, videoCount);
+
+    assert.equal(snapshot.verification.videoIdsSha256, fingerprint);
+
+    const collection = buildValidatedStagingPayloads(snapshot.videos, snapshot.verification.status);
+
+    assert.equal(collection.videoCount, videoCount);
+
+    const validatedVideos = collection.batches.flatMap((batch) => batch.videos);
+
+    const registration = buildVerifiedVideoSyncRegistration(snapshot.verification);
+
+    const guards = buildRevisionGuards(snapshot.verification.status, 0);
+
+    const upserts = buildVideoUpserts(validatedVideos);
+
+    const transition = buildStagingCommittedTransition(snapshot);
+
+    // Same statement order as the final commit builder.
+    // The complete collection is committed in ONE batch.
+    const statements = [registration, ...guards, ...upserts, transition];
+
+    assert.equal(upserts.length, videoCount);
+    assert.ok(guards.length > 0);
+
+    const validationMs = performance.now() - snapshotStarted;
+
+    const prepared = statements.map(({ sql, params }) => db.prepare(sql).bind(...params));
+
+    const executionStarted = performance.now();
+
+    await db.batch(prepared);
+
+    const executionMs = performance.now() - executionStarted;
+
+    // Verify the same four outcomes as our original
+    // successful atomic commit integration test.
+    const storedVideos = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM videos
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .first();
+
+    const syncState = await db
+      .prepare(
+        `SELECT revision
+         FROM video_sync_state
+         WHERE status = ?`,
+      )
+      .bind(STATUS)
+      .first();
+
+    const completed = await db
+      .prepare(
+        `SELECT
+           run_id,
+           video_count,
+           video_ids_sha256
+         FROM video_sync_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    const staging = await db
+      .prepare(
+        `SELECT state
+         FROM video_sync_staging_runs
+         WHERE run_id = ?`,
+      )
+      .bind(RUN_ID)
+      .first();
+
+    assert.equal(storedVideos.count, videoCount);
+    assert.equal(syncState.revision, 1);
+    assert.equal(completed.run_id, RUN_ID);
+    assert.equal(completed.video_count, videoCount);
+    assert.equal(completed.video_ids_sha256, fingerprint);
+    assert.equal(staging.state, "committed");
+
+    const metrics = {
+      videos: videoCount,
+      statements: statements.length,
+      preparationMs: Number(preparationMs.toFixed(1)),
+      validationMs: Number(validationMs.toFixed(1)),
+      executionMs: Number(executionMs.toFixed(1)),
+    };
+
+    console.log("BE3 large full sync benchmark:", JSON.stringify(metrics));
+
+    return metrics;
+  } finally {
+    await mf.dispose();
+  }
+}
+
+test("benchmarks a complete 500-video transaction", async () => {
+  const result = await benchmarkLargeFinalCommit(500);
+
+  assert.equal(result.videos, 500);
+  assert.ok(result.statements > 500);
+});
+
+test("benchmarks a complete 1000-video transaction", async () => {
+  const result = await benchmarkLargeFinalCommit(1000);
+
+  assert.equal(result.videos, 1000);
+  assert.ok(result.statements > 1000);
 });
