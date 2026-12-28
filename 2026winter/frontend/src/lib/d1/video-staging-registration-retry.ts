@@ -18,7 +18,7 @@ import {
 } from "./video-staging-registration.ts";
 
 interface RegistrationPreparedStatement {
-  bind(...values: (string | number)[]): RegistrationPreparedStatement;
+  bind(...values: (string | number | null)[]): RegistrationPreparedStatement;
   run(): Promise<unknown>;
   first(): Promise<Record<string, unknown> | null>;
 }
