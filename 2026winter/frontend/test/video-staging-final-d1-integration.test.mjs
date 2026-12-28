@@ -1342,3 +1342,45 @@ test("preserves both errors when commit and recovery inspection fail", async () 
     await mf.dispose();
   }
 });
+
+test("benchmarks a complete 100-video staging synchronization", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const videos = Array.from({ length: 100 }, (_, index) => createVideo(index));
+
+    const preparationStarted = performance.now();
+
+    const fingerprint = await createFinalCommitFixtures(db, videos);
+
+    const preparationMs = performance.now() - preparationStarted;
+
+    const executionStarted = performance.now();
+
+    const result = await executeFinalStagingSync(db, RUN_ID);
+
+    const executionMs = performance.now() - executionStarted;
+
+    assert.equal(result.outcome, "committed");
+    assert.equal(result.videoCount, 100);
+    assert.equal(result.videoIdsSha256, fingerprint);
+
+    const state = await readFinalCommitState(db);
+
+    assert.equal(state.videos.length, 100);
+    assert.equal(state.syncState[0].revision, 1);
+    assert.equal(state.completedRuns.length, 1);
+    assert.equal(state.stagingRuns[0].state, "committed");
+
+    console.log(
+      "BE3 full sync benchmark:",
+      JSON.stringify({
+        videos: 100,
+        preparationMs: Number(preparationMs.toFixed(1)),
+        executionMs: Number(executionMs.toFixed(1)),
+      }),
+    );
+  } finally {
+    await mf.dispose();
+  }
+});
