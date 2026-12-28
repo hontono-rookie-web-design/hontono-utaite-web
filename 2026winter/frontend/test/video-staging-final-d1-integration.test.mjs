@@ -2490,3 +2490,77 @@ test("BE3 Python-generated staging fixture is accepted by local D1", async () =>
     await mf.dispose();
   }
 });
+
+test("BE3 accepts a Python-sized UTF-8 staging chunk in local D1", async () => {
+  const { db, mf } = await createDatabase();
+
+  try {
+    const runId = "98765432-1234-4123-8123-123456789abc";
+    const maxBytes = 900 * 1024;
+
+    const video = {
+      contentId: "sm900001",
+      description: "",
+    };
+
+    // Match the Python chunker's compact JSON encoding.
+    // Python のチャンク分割処理と同じコンパクトな JSON 形式を使用する。
+    const baseVideoBytes = Buffer.byteLength(JSON.stringify(video), "utf8");
+    const wrapperBytes = Buffer.byteLength('{"videos":[]}', "utf8");
+
+    const availableBytes = maxBytes - wrapperBytes - baseVideoBytes;
+
+    assert.equal(availableBytes % 3, 0);
+
+    // Japanese characters occupy three UTF-8 bytes each.
+    // 日本語の文字は UTF-8 でそれぞれ 3 バイトを使用する。
+    video.description = "あ".repeat(availableBytes / 3);
+
+    const pythonSizedBytes = wrapperBytes + Buffer.byteLength(JSON.stringify(video), "utf8");
+
+    assert.equal(pythonSizedBytes, maxBytes);
+
+    const fingerprint = createHash("sha256")
+      .update(JSON.stringify([video.contentId]), "utf8")
+      .digest("hex");
+
+    await db
+      .prepare(
+        `INSERT INTO video_sync_staging_runs (
+          run_id,
+          status,
+          source,
+          collected_at,
+          expected_video_count,
+          expected_chunk_count,
+          video_ids_sha256
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(runId, "ルーキー", "niconico", "2026-12-29T00:00:00.000Z", 1, 1, fingerprint)
+      .run();
+
+    // The real TypeScript staging implementation must accept the chunk.
+    // 実際の TypeScript ステージング実装がチャンクを受け付けること。
+    const staged = await stageVideoChunk(db, {
+      runId,
+      chunkIndex: 0,
+      videos: [video],
+    });
+
+    assert.equal(staged.videoCount, 1);
+
+    const verified = await markStagedCollectionVerified(db, runId);
+
+    assert.equal(verified.state, "verified");
+    assert.equal(verified.videoCount, 1);
+    assert.equal(verified.videoIdsSha256, fingerprint);
+
+    // Confirm staging never modifies the main video table.
+    // ステージングがメインの動画テーブルを変更しないこと。
+    const stored = await db.prepare("SELECT COUNT(*) AS count FROM videos").first();
+
+    assert.equal(stored.count, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
