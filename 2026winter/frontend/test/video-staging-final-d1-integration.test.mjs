@@ -47,6 +47,7 @@ const MIGRATIONS = [
   "0005_add_staging_video_index.sql",
   "0006_add_staging_revision.sql",
   "0007_add_sync_run_fingerprint.sql",
+  "0008_safe_staging_run_cleanup.sql",
 ];
 
 /**
@@ -128,7 +129,7 @@ async function createDatabase() {
   }
 }
 
-test("loads all seven BE3 migrations into real D1", async () => {
+test("loads all eight BE3 migrations into real D1", async () => {
   const { mf, db } = await createDatabase();
 
   try {
