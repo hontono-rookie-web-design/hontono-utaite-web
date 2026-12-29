@@ -21,3 +21,6 @@ token.json
 
 # AI
 opencode.json
+
+# Cloudflare D1 local development
+2026winter/backend/.d1-local/
