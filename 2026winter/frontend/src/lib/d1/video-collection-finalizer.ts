@@ -173,7 +173,7 @@ export async function finalizeVersionedCollection(
       RETURNING state
       `,
     )
-    
+
     .bind(
       verified.runId,
       verified.stagingRevision,
