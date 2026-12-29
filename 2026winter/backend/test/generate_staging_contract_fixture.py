@@ -81,7 +81,9 @@ def generate_final_sync_fixture() -> dict:
     for index in range(5):
         videos.append(
             {
-                "contentId": f"sm{91000001 + index}",
+                # Include a Niconico Shorts ID to verify cross-language final synchronization.
+                # ニコニコショートの ID を含め、言語間の最終同期の互換性を検証する。
+                "contentId": ("ss91000003" if index == 2 else f"sm{91000001 + index}"),
                 "title": f"BE3 Integration Test 日本語 {index + 1}",
                 "userId": 12345 + index,
                 "userName": f"Test Singer {index + 1}",

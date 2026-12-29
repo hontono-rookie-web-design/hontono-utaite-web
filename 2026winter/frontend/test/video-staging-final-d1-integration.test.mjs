@@ -2680,13 +2680,24 @@ test("BE3 commits a Python-generated collection through the complete local D1 wo
       videos.map((video) => video.contentId).sort(),
     );
 
-    for (let index = 0; index < stored.results.length; index++) {
-      const video = stored.results[index];
+    // Match committed records by video ID, not by database row order.
+    // データベースの行順ではなく、動画 ID でコミット済みレコードを照合する。
+    const sourceVideosById = new Map(
+      videos.map((video) => [video.contentId, video]),
+    );
 
-      assert.equal(video.title, videos[index].title);
-      assert.equal(video.status, registration.status);
-      assert.equal(video.view_count, videos[index].viewCounter);
-      assert.equal(video.deleted, 0);
+    for (const storedVideo of stored.results) {
+      const sourceVideo = sourceVideosById.get(storedVideo.video_id);
+
+      assert.ok(
+        sourceVideo,
+        `Unexpected committed video ID: ${storedVideo.video_id}`,
+      );
+
+      assert.equal(storedVideo.title, sourceVideo.title);
+      assert.equal(storedVideo.status, registration.status);
+      assert.equal(storedVideo.view_count, sourceVideo.viewCounter);
+      assert.equal(storedVideo.deleted, 0);
     }
 
     // Confirm synchronization revision, completed-run registration and staging state.

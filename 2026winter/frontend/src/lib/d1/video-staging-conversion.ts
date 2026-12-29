@@ -93,8 +93,10 @@ export function convertStagedNiconicoVideo(input: unknown, status: string): Conv
   }
 
   const videoId = requireString(video.contentId, "video ID");
-
-  if (!/^(sm|nm)\d+$/.test(videoId)) {
+  
+  // Accept regular videos, Nico Nico Movie Maker videos, and Niconico Shorts.
+  // 通常動画、ニコニコムービーメーカー動画、ニコニコショートの ID を受け付ける。
+  if (!/^(sm|nm|ss)\d+$/.test(videoId)) {
     throw new StagingConversionError("Invalid Niconico video ID format");
   }
 
