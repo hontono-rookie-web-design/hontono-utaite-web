@@ -2,7 +2,7 @@ import TBA from "@/components/TBA";
 import VideoList, { type VideoListItem } from "@/components/video/VideoList";
 import { CONFIG } from "@/config/config";
 import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
-import { fetchVideosSheet } from "@/lib/fetchSheet";
+import { fetchWebsiteVideos } from "@/lib/video-server-source";
 
 export const dynamic = "force-static";
 export const revalidate = 3600;
@@ -24,9 +24,7 @@ export default async function Page() {
     return <TBA title={TITLE} />;
   }
 
-  const rawVideos = await fetchVideosSheet(
-    CONFIG.videosheets.status.rookie.name,
-  );
+  const rawVideos = await fetchWebsiteVideos(CONFIG.videosheets.status.rookie.name);
 
   // クライアントには表示に必要な項目のみを渡す
   const videos: VideoListItem[] = rawVideos.map((item) => ({
