@@ -21,12 +21,17 @@ def db():
     # SQLite requires explicit foreign-key enforcement.
     # SQLite では外部キー制約を明示的に有効化する必要がある。
     connection.execute("PRAGMA foreign_keys = ON")
-
+    # Apply the complete schema to catch interactions between migrations.
+    # マイグレーション間の相互作用を検出するため、スキーマ全体を適用する。
     for filename in (
         "0001_create_videos.sql",
         "0002_create_sync_state.sql",
         "0003_create_video_sync_runs.sql",
         "0004_create_video_sync_staging.sql",
+        "0005_add_staging_video_index.sql",
+        "0006_add_staging_revision.sql",
+        "0007_add_sync_run_fingerprint.sql",
+        "0008_safe_staging_run_cleanup.sql",
     ):
         sql = (MIGRATIONS / filename).read_text(encoding="utf-8-sig")
         connection.executescript(sql)
@@ -231,3 +236,40 @@ def test_rolls_back_failed_chunk_transaction(db):
     assert (
         db.execute("SELECT COUNT(*) FROM video_sync_staging_videos").fetchone()[0] == 0
     )
+
+
+@pytest.mark.parametrize("state", ["verified", "committed"])
+def test_rejects_deletion_of_non_pending_collection(db, state):
+    # Completed or verified collections must not be deleted by cleanup.
+    # 検証済みまたはコミット済みの収集データはクリーンアップで削除できない。
+    insert_run(db)
+    insert_chunk(db)
+    insert_video(db, "sm1")
+
+    db.execute(
+        "UPDATE video_sync_staging_runs SET state = ? WHERE run_id = ?",
+        (state, RUN_ID),
+    )
+
+    with pytest.raises(
+        sqlite3.IntegrityError,
+        match="Cannot delete a non-pending staging collection",
+    ):
+        db.execute(
+            "DELETE FROM video_sync_staging_runs WHERE run_id = ?",
+            (RUN_ID,),
+        )
+
+    # Rejected cleanup must preserve the entire staging collection.
+    # 拒否されたクリーンアップでは収集データ全体が保持されること。
+    for table in (
+        "video_sync_staging_runs",
+        "video_sync_staging_chunks",
+        "video_sync_staging_videos",
+    ):
+        count = db.execute(
+            f"SELECT COUNT(*) FROM {table} WHERE run_id = ?",
+            (RUN_ID,),
+        ).fetchone()[0]
+
+        assert count == 1
