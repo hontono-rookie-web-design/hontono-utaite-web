@@ -3,11 +3,8 @@ import RandomGroupButton from "@/components/RandomGroupButton";
 import TBA from "@/components/TBA";
 import { CONFIG } from "@/config/config";
 import { EVENT_PHASES, getCurrentPhase } from "@/config/phase";
-import {
-  fetchVideosSheet,
-  fetchVotesSheet,
-  type VideoSheetItem,
-} from "@/lib/fetchSheet";
+import { fetchVotesSheet, type VideoSheetItem } from "@/lib/fetchSheet";
+import { fetchWebsiteVideos } from "@/lib/video-server-source";
 import { formatDate } from "@/lib/formatDate";
 import Image from "next/image";
 import Link from "next/link";
@@ -78,20 +75,13 @@ async function fetchVoteData(stage: VoteStage) {
   const config = VOTE_CONFIG[stage];
 
   const [songs, forms] = await Promise.all([
-    fetchVideosSheet(
-      CONFIG.videosheets.status.rookie.name,
-      config.videoStage,
-    ),
+    fetchWebsiteVideos(CONFIG.videosheets.status.rookie.name, config.videoStage),
     fetchVotesSheet(config.voteSheet),
   ]);
 
-  const videos = songs.filter(
-    (video): video is Video => video.group !== undefined,
-  );
+  const videos = songs.filter((video): video is Video => video.group !== undefined);
 
-  const groups = [...new Set(videos.map((v) => v.group))].sort(
-    (a, b) => a - b,
-  );
+  const groups = [...new Set(videos.map((v) => v.group))].sort((a, b) => a - b);
 
   return { videos, forms, groups };
 }
@@ -122,13 +112,7 @@ function medalClass(rank: number) {
 /* =========================
    Page
 ========================= */
-export default async function VoteContent({
-  stage,
-  group,
-}: {
-  stage: VoteStage;
-  group?: number;
-}) {
+export default async function VoteContent({ stage, group }: { stage: VoteStage; group?: number }) {
   const config = VOTE_CONFIG[stage];
   const DISC_LABEL = config.discLabel;
   const PHASE_LABEL = config.phaseLabel;
@@ -166,8 +150,7 @@ export default async function VoteContent({
       ? displayVideos
           .filter(
             (v): v is Video & { rank: number } =>
-              v.rank !== undefined &&
-              (config.cutoff === null || v.rank <= config.cutoff),
+              v.rank !== undefined && (config.cutoff === null || v.rank <= config.cutoff),
           )
           .sort((a, b) => a.rank - b.rank)
       : [];
