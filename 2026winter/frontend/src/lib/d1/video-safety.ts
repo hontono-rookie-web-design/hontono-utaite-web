@@ -1,8 +1,11 @@
 /**
  * BE3: Safety checks for category-scoped video deletion.
+ * BE3: 区分別の動画削除の安全性チェック。
  *
  * This module validates deletion decisions only.
+ * このモジュールは削除判断の検証のみを行う。
  * It does not modify D1.
+ * D1 は変更しない。
  */
 
 export interface DeletionSafetyOptions {

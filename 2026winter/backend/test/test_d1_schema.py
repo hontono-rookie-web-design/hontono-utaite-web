@@ -10,7 +10,9 @@ MIGRATION_PATH = (
 
 @pytest.fixture
 def db():
-    """Create an isolated SQLite database for each test."""
+    """Create an isolated SQLite database for each test.
+    テストごとに独立した SQLite データベースを作成する。
+    """
     connection = sqlite3.connect(":memory:")
     connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -21,7 +23,9 @@ def db():
 
 
 def test_schema(db):
-    """Verify the initial videos table and indexes."""
+    """Verify the initial videos table and indexes.
+    初期の videos テーブルとインデックスを検証する。
+    """
     columns = db.execute("PRAGMA table_info(videos)").fetchall()
     indexes = db.execute("PRAGMA index_list(videos)").fetchall()
 
@@ -36,7 +40,9 @@ def test_schema(db):
 
 
 def test_metadata_upsert_preserves_grouping(db):
-    """Updating video metadata must preserve group assignments."""
+    """Updating video metadata must preserve group assignments.
+    動画メタデータの更新時にグループ割り当てを保持すること。
+    """
     db.execute(
         """
         INSERT INTO videos
@@ -70,7 +76,9 @@ def test_metadata_upsert_preserves_grouping(db):
 
 
 def test_deletion_scope(db):
-    """Deleting missing rookie videos must not affect other categories."""
+    """Deleting missing rookie videos must not affect other categories.
+    取得できなかったルーキー動画を削除しても他の区分に影響しないこと。
+    """
     db.executemany(
         """
         INSERT INTO videos (video_id, title, status, deleted)
@@ -109,7 +117,9 @@ def test_deletion_scope(db):
 
 
 def test_deleted_video_can_reappear(db):
-    """A previously deleted video should be restorable."""
+    """A previously deleted video should be restorable.
+    削除済みの動画を復元できること。
+    """
     db.execute(
         """
         INSERT INTO videos (video_id, title, status, deleted)
@@ -139,7 +149,9 @@ def test_deleted_video_can_reappear(db):
 
 
 def test_empty_fetch_does_not_delete_everything(db):
-    """An empty fetch must not accidentally delete all records."""
+    """An empty fetch must not accidentally delete all records.
+    取得結果が空でも誤って全レコードを削除しないこと。
+    """
     db.execute(
         """
         INSERT INTO videos (video_id, title, status, deleted)
@@ -151,6 +163,7 @@ def test_empty_fetch_does_not_delete_everything(db):
     fetched_ids = []
 
     # Safety rule: do not run scoped deletion for an empty fetch.
+    # 安全のため、取得結果が空の場合は範囲を限定した削除を実行しない。
     if fetched_ids:
         placeholders = ", ".join("?" for _ in fetched_ids)
         db.execute(

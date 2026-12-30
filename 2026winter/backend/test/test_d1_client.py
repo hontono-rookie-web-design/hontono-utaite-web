@@ -9,7 +9,9 @@ MIGRATION_PATH = (
 
 
 def test_fetch_videos():
-    """Verify video retrieval and category filtering."""
+    """Verify video retrieval and category filtering.
+    動画の取得と区分による絞り込みを検証する。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -37,7 +39,9 @@ def test_fetch_videos():
 
 
 def test_upsert_videos():
-    """Metadata upserts preserve grouping and restore deleted videos."""
+    """Metadata upserts preserve grouping and restore deleted videos.
+    メタデータの UPSERT でグループ分けを保持し、削除済みの動画を復元する。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -85,7 +89,9 @@ def test_upsert_videos():
 
 
 def test_mark_missing_videos_deleted():
-    """Only missing videos in the specified category are marked deleted."""
+    """Only missing videos in the specified category are marked deleted.
+    指定区分内で取得できなかった動画だけを削除済みにする。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -119,7 +125,9 @@ def test_mark_missing_videos_deleted():
 
 
 def test_empty_fetch_preserves_videos():
-    """An empty fetched list must not delete existing videos."""
+    """An empty fetched list must not delete existing videos.
+    取得リストが空でも既存動画を削除しないこと。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -146,7 +154,9 @@ def test_empty_fetch_preserves_videos():
 
 
 def test_video_sync_rolls_back_on_failure():
-    """A failed synchronization must not leave partial updates."""
+    """A failed synchronization must not leave partial updates.
+    同期失敗時に部分的な更新が残らないこと。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -173,6 +183,7 @@ def test_video_sync_rolls_back_on_failure():
                 )
 
                 # Simulate an error before synchronization finishes.
+                # 同期完了前にエラーが発生する状況を再現する。
                 raise RuntimeError("Simulated synchronization failure")
 
         except RuntimeError:
@@ -190,7 +201,9 @@ import pytest
 
 
 def test_sync_videos():
-    """Synchronize one category while preserving unrelated records."""
+    """Synchronize one category while preserving unrelated records.
+    無関係なレコードを保持したまま一つの区分を同期する。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 
@@ -237,7 +250,9 @@ def test_sync_videos():
 
 
 def test_sync_videos_rejects_empty_results():
-    """An empty API response must not change the database."""
+    """An empty API response must not change the database.
+    API 応答が空の場合はデータベースを変更しないこと。
+    """
     with sqlite3.connect(":memory:") as connection:
         connection.executescript(MIGRATION_PATH.read_text(encoding="utf-8-sig"))
 

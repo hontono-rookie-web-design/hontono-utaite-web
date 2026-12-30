@@ -1,0 +1,14 @@
+
+# BE3: Local credentials and test fixtures.
+# BE3: ローカル認証情報とテスト用データ。
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+fixture-final-sync.json
+
+# BE3: Generated Cloudflare and Vite artifacts.
+# BE3: Cloudflare と Vite の生成ファイル。
+.cloudflare/
+dist/
+node_modules/
+*.tsbuildinfo

@@ -1,8 +1,11 @@
 /**
  * BE3: Validate video synchronization requests.
+ * BE3: 動画同期リクエストを検証する。
  *
  * This module performs validation only.
+ * このモジュールは検証のみを行う。
  * It does not connect to D1 or modify any records.
+ * D1 への接続やレコードの変更は行わない。
  */
 export interface VideoSyncItem {
   video_id: string;
@@ -95,8 +98,8 @@ export function validateVideoSyncPayload(input: unknown): VideoSyncPayload {
 
   const { status, videos } = input;
 
-  // Only the existing rookie category is supported
-  // by this initial prototype.
+  // Only the existing rookie category is supported by this initial prototype.
+  // この初期試作版では既存のルーキー区分のみをサポートする。
   if (status !== "ルーキー") {
     throw new Error("Unsupported sync status");
   }

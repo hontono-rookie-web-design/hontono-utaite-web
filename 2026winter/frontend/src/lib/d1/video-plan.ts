@@ -1,7 +1,9 @@
 /**
  * BE3: Prepare a D1 video synchronization plan.
+ * BE3: D1 の動画同期計画を準備する。
  *
  * No database writes are performed.
+ * データベースには書き込まない。
  */
 
 import { buildVideoUpserts } from "./video-sql.ts";
@@ -50,9 +52,11 @@ export async function buildVideoSyncPlan(
   options: { fetchComplete: boolean },
 ): Promise<VideoSyncPlan> {
   // Validate input before querying D1.
+  // D1 への問い合わせ前に入力を検証する。
   const payload = validateVideoSyncPayload(input);
 
   // Read the current synchronization revision.
+  // 現在の同期リビジョンを読み取る。
   const state = await database
     .prepare("SELECT revision FROM video_sync_state WHERE status = ?")
     .bind(payload.status)
@@ -66,12 +70,14 @@ export async function buildVideoSyncPlan(
   validateSyncRevision(expectedRevision);
 
   // Read existing videos for the requested category.
+  // 指定区分の既存動画を読み取る。
   const existing = await database
     .prepare("SELECT video_id, deleted FROM videos WHERE status = ?")
     .bind(payload.status)
     .all<ExistingVideo>();
 
   // Check whether synchronization changed while reading videos.
+  // 動画の読み取り中に同期状態が変化したか確認する。
   const latestState = await database
     .prepare("SELECT revision FROM video_sync_state WHERE status = ?")
     .bind(payload.status)
@@ -89,6 +95,7 @@ export async function buildVideoSyncPlan(
   }
 
   // Previously deleted videos must not count as new deletions.
+  // 削除済みの動画を新たな削除件数に含めないこと。
   const existingIds = existing.results
     .filter((video) => video.deleted === 0)
     .map((video) => video.video_id);
@@ -96,14 +103,17 @@ export async function buildVideoSyncPlan(
   const fetchedIds = payload.videos.map((video) => video.video_id);
 
   // Check that the synchronization is safe.
+  // 同期が安全か確認する。
   const safety = validateDeletionSafety(existingIds, fetchedIds, {
     fetchComplete: options.fetchComplete,
   });
 
   // Generate parameterized upsert statements.
+  // パラメータ化した UPSERT 文を生成する。
   const upserts = buildVideoUpserts(payload.videos);
 
   // Generate category-scoped deletion statements.
+  // 区分を限定した削除文を生成する。
   const deletions: D1Statement[] = safety.missingIds.map((videoId) => ({
     sql: `
         UPDATE videos

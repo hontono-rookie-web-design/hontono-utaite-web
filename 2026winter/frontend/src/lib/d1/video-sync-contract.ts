@@ -1,9 +1,11 @@
 /**
  * BE3: Validate the backend-to-Worker sync request.
+ * BE3: バックエンドから Worker への同期リクエストを検証する。
  *
  * This module validates request structure only.
- * It does not authenticate callers, verify collection
- * completeness, or modify D1.
+ * このモジュールはリクエスト構造の検証のみを行う。
+ * It does not authenticate callers, verify collection completeness, or modify D1.
+ * 呼び出し元の認証、収集データの完全性の検証、D1 の変更は行わない。
  */
 
 import { validateVideoSyncPayload } from "./video-sync.ts";
@@ -63,6 +65,7 @@ export function validateVideoSyncRequest(input: unknown): VideoSyncRequest {
   }
 
   // Reuse the existing video payload validator.
+  // 既存の動画ペイロード検証処理を再利用する。
   const payload = validateVideoSyncPayload(request.payload);
 
   if (
