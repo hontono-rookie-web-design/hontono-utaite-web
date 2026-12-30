@@ -210,6 +210,12 @@ export async function appendVersionedVideoBatch(
   // BE3: 既存のニコニコ変換処理と重複チェックを再利用する。
   const videos = convertStagedNiconicoVideos(inputs, collection.status);
 
+  // BE3: Reject an unexpectedly empty converted batch.
+  // BE3: 変換後のバッチが予期せず空になった場合は拒否する。
+  if (videos.length === 0) {
+    throw new CollectionWriteError("Converted collection batch is empty");
+  }
+
   const placeholders = VIDEO_COLUMNS.map(() => "?").join(", ");
 
   const insertSql = `
