@@ -1,0 +1,32 @@
+
+/* FE5 PoC: Reuse the existing website color variables. */
+
+.editorWrapper {
+  --bn-text-color-primary: var(--color-base-content);
+  --bn-background-color-editor: var(--color-base-100);
+
+  --bn-text-color-menu: var(--color-base-content);
+  --bn-background-color-menu: var(--color-base-100);
+
+  --bn-text-color-hovered: var(--color-base-content);
+  --bn-background-color-hovered: var(--color-base-200);
+
+  --bn-text-color-selected: var(--color-primary-content);
+  --bn-background-color-selected: var(--color-primary);
+
+  --bn-border-color: var(--color-base-300);
+  --bn-font-family-default: var(--font-noto-sans-jp), sans-serif;
+}
+
+.editorWrapper :global(.bn-root) {
+  --bn-text-color-primary: var(--color-base-content);
+  --bn-background-color-editor: var(--color-base-100);
+  --bn-text-color-menu: var(--color-base-content);
+  --bn-background-color-menu: var(--color-base-100);
+  --bn-text-color-hovered: var(--color-base-content);
+  --bn-background-color-hovered: var(--color-base-200);
+  --bn-text-color-selected: var(--color-primary-content);
+  --bn-background-color-selected: var(--color-primary);
+  --bn-border-color: var(--color-base-300);
+  --bn-font-family-default: var(--font-noto-sans-jp), sans-serif;
+}
