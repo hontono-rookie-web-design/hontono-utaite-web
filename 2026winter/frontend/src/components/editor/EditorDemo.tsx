@@ -335,12 +335,9 @@ async function handleCopyFeedback() {
           {showFeedback && (
             <div className="mb-4 space-y-3 rounded-lg bg-base-200 p-4">
               <div>
-                <label
-                  htmlFor="feedback-target"
-                  className="mb-1 block text-sm font-medium"
-                >
+                <p className="mb-2 text-sm font-medium">
                   対象
-                </label>
+                </p>
                 
                 <div>
                   <p className="mb-2 text-sm font-medium">
